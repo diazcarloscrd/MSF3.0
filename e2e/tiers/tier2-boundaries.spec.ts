@@ -24,6 +24,7 @@ import {
   getAuditLogEntries,
   getJwtForAccount,
   getSociosByClientRequestId,
+  getSociosForDate,
   restoreDayState,
   restoreWeeklyReports,
   setCaptorHoursAdmin,
@@ -239,7 +240,7 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
       await page.setViewportSize({ width: 390, height: 844 });
       await page.route('**/rest/v1/**', async (route) => {
         await new Promise((r) => setTimeout(r, 250));
-        await route.continue();
+        await route.continue().catch(() => {});
       });
 
       try {
@@ -247,7 +248,7 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
         await assertNoHorizontalOverflow(page);
         await logout(page);
       } finally {
-        await page.unroute('**/rest/v1/**');
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
       }
 
       runtimeErrors.assertClean();
@@ -495,7 +496,11 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
         await expect(card).toBeVisible({ timeout: 15_000 });
         await card.getByRole('button', { name: /Editar|Modificar/i }).first().click();
 
-        const editBox = page.locator('div').filter({ hasText: /Editando Socio/i }).last();
+        const editBox = page
+          .locator('div')
+          .filter({ hasText: /Editando Socio/i })
+          .filter({ has: page.getByRole('button', { name: /Guardar cambios/i }) })
+          .last();
         await editBox.locator('input[type="number"]').nth(0).fill('15');
         await editBox.getByRole('button', { name: /Guardar cambios/i }).click();
 
@@ -533,6 +538,9 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
           amount: 99411,
           payment: 'Tarjeta de Crédito',
           datePreset: 'hoy',
+        });
+        await expect(page.getByText(/1.*pendiente/i).first()).toBeVisible({
+          timeout: 15_000,
         });
         await fillAndSubmitPartner(page, {
           age: 27,
@@ -764,6 +772,12 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
         );
         expect(res.ok).toBe(false);
 
+        await dialog
+          .getByRole('button', { name: /Cancelar|Cerrar ventana/i })
+          .first()
+          .click();
+        await expect(dialog).toBeHidden({ timeout: 5_000 });
+
         await logout(page);
       } finally {
         await deleteSocioById(socioId);
@@ -805,6 +819,12 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
           action: 'MOVE_DATE',
         });
         expect(moveLogs.length).toBe(0);
+
+        await dialog
+          .getByRole('button', { name: /Cancelar|Cerrar ventana/i })
+          .first()
+          .click();
+        await expect(dialog).toBeHidden({ timeout: 5_000 });
 
         await logout(page);
       } finally {
@@ -849,11 +869,19 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
               apikey: STAGING_SUPABASE_ANON_KEY,
               Authorization: `Bearer ${access_token}`,
               'Content-Type': 'application/json',
+              Prefer: 'return=representation',
             },
             body: JSON.stringify({ operational_date: yesterday }),
           }
         );
-        expect(res.ok).toBe(false);
+        const updatedRows = res.ok
+          ? ((await res.json()) as Array<Record<string, unknown>>)
+          : [];
+        expect(res.ok === false || updatedRows.length === 0).toBe(true);
+        const todaySocios = await getSociosForDate(today);
+        const stillOnToday = todaySocios.find((s) => String(s.id) === socioId);
+        expect(stillOnToday).toBeDefined();
+        expect(stillOnToday?.operational_date).toBe(today);
 
         await logout(page);
       } finally {
@@ -976,6 +1004,12 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
           timeout: 10_000,
         });
         await expect(dialog.getByText(/0\s*h|sin horas/i).first()).toBeVisible();
+
+        await dialog
+          .getByRole('button', { name: /Cancelar|Cerrar ventana/i })
+          .first()
+          .click();
+        await expect(dialog).toBeHidden({ timeout: 5_000 });
 
         await logout(page);
       } finally {
@@ -1426,6 +1460,11 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
           })
           .first()
           .click();
+        await expect(
+          page.getByText(/confirmada para todo el equipo/i).first()
+        ).toBeVisible({
+          timeout: 20_000,
+        });
         await expect(page.getByText(/Confirmada/i).first()).toBeVisible({
           timeout: 15_000,
         });
@@ -1475,6 +1514,11 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
           })
           .first()
           .click();
+        await expect(
+          page.getByText(/confirmada para todo el equipo/i).first()
+        ).toBeVisible({
+          timeout: 20_000,
+        });
 
         const created = await createTestSocioAsAccount('ariel', {
           operationalDate: SEEDED_HISTORY.day2026_11_17.date,
@@ -1494,6 +1538,11 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
           })
           .first()
           .click();
+        await expect(
+          page.getByText(/confirmada para todo el equipo/i).first()
+        ).toBeVisible({
+          timeout: 20_000,
+        });
         await expect(page.getByText(/Confirmada/i).first()).toBeVisible({
           timeout: 15_000,
         });
@@ -1661,9 +1710,15 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
         await page.getByPlaceholder(/contrase[ñn]a/i).first().fill(pass);
         await page.getByRole('button', { name: /Crear|Guardar/i }).first().click();
 
+        await expect(
+          page.getByText(/creado correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
         const row = page.locator('tr, div').filter({ hasText: uname }).last();
         await expect(row).toBeVisible({ timeout: 15_000 });
         await row.getByRole('button', { name: /Desactivar/i }).first().click();
+        await expect(page.getByText(/desactivado\./i).first()).toBeVisible({
+          timeout: 15_000,
+        });
         await expect(row.getByText(/Inactivo/i).first()).toBeVisible({
           timeout: 15_000,
         });
@@ -1671,7 +1726,9 @@ test.describe('Tier 2 — Boundaries, Negative & Edge Cases (F1–F11, 58 Cases)
 
         await attemptLoginWithCredentials(page, uname, pass);
         await expect(
-          page.getByText(/inactiv|deshabilitad|no est[aá] habilitad/i).first()
+          page
+            .getByText(/inactiv|deshabilitad|no (?:est[aá]|se encuentra) habilitad/i)
+            .first()
         ).toBeVisible({ timeout: 15_000 });
       } finally {
         await deactivateTestUsersByPrefix(['e2e_test_deact_']);

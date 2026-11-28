@@ -25,6 +25,9 @@ import {
 export const DayClosureSection: React.FC = () => {
   const {
     stats,
+    loading,
+    hasInitialLoaded,
+    loadedDate,
     selectedDate,
     isViewingHistory,
     shifts,
@@ -130,7 +133,21 @@ export const DayClosureSection: React.FC = () => {
     latestActivityByUserRef.current = activityByUser;
   }, [presentUserIds.length, activityByUser]);
 
-  if (!stats) return null;
+  const isDateHydrating = !hasInitialLoaded || loadedDate !== selectedDate || (loading && loadedDate !== selectedDate);
+
+  if (!stats || isDateHydrating) {
+    return (
+      <div
+        className="bg-white rounded-2xl border border-[#E2DBD0] p-4 sm:p-5 shadow-sm mb-6 space-y-4 w-full min-w-0 animate-pulse"
+        aria-busy="true"
+        aria-label="Cargando cierre de jornada"
+      >
+        <div className="h-5 w-52 bg-[#EFE9E0] rounded-lg" />
+        <div className="h-24 w-full bg-[#F7F3EE] rounded-2xl border border-[#E2DBD0]" />
+        <div className="h-44 w-full bg-[#EFE9E0]/70 rounded-xl border border-[#E2DBD0]" />
+      </div>
+    );
+  }
 
   const waText = generateWhatsAppReport(stats, {
     presentMemberIds: presentUserIds,

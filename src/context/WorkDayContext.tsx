@@ -168,6 +168,7 @@ interface WorkDayContextType {
   stats: ClosureSummaryData | null;
   loading: boolean;
   hasInitialLoaded: boolean;
+  loadedDate: string | null;
   isConnected: boolean;
   myHours: number;
   pendingOfflinePartners: QueuedPartnerSubmission[];
@@ -211,7 +212,31 @@ interface WorkDayContextType {
 const WorkDayContext = createContext<WorkDayContextType>({} as WorkDayContextType);
 
 export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, currentMember, teamMembers, isAdmin } = useAuth();
+  const {
+    isAuthenticated,
+    isSigningOut,
+    isAuthSigningOut,
+    isAuthSessionActive,
+    currentMember,
+    teamMembers,
+    isAdmin,
+  } = useAuth();
+  const canSessionQuery = isAuthenticated && !isSigningOut;
+  const canSessionQueryRef = useRef<boolean>(canSessionQuery);
+
+  useEffect(() => {
+    canSessionQueryRef.current = canSessionQuery;
+  }, [canSessionQuery]);
+
+  const isSessionReadySync = useCallback(
+    () => canSessionQueryRef.current && !isAuthSigningOut() && isAuthSessionActive(),
+    [isAuthSigningOut, isAuthSessionActive]
+  );
+
+  const hasActiveAuthSession = useCallback(
+    async (): Promise<boolean> => isSessionReadySync(),
+    [isSessionReadySync]
+  );
 
   const initialToday = getBuenosAiresDateString();
   const [todayStr, setTodayStr] = useState<string>(initialToday);
@@ -260,6 +285,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [dailyClosure, setDailyClosure] = useState<DailyClosure | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [hasInitialLoaded, setHasInitialLoaded] = useState<boolean>(false);
+  const [loadedDate, setLoadedDate] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const [weeklyReports, setWeeklyReports] = useState<WeeklyMemberReport[]>([]);
   const [offlineVersion, setOfflineVersion] = useState<number>(0);
@@ -287,6 +313,9 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [teamMembers]);
 
   const fetchOperationalDate = useCallback(async (): Promise<string> => {
+    if (!(await hasActiveAuthSession())) {
+      return todayStrRef.current;
+    }
     try {
       const { data, error } = await supabase.rpc('get_operational_date');
       if (!error && typeof data === 'string' && isValidDateString(data)) {
@@ -296,7 +325,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // Fall back to local Buenos Aires date calculation
     }
     return getBuenosAiresDateString();
-  }, []);
+  }, [hasActiveAuthSession]);
 
   const buildShiftsFromDb = useCallback(
     (
@@ -337,10 +366,11 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Cargar fechas operativas disponibles vía RPC (evita el tope de 1000 filas de PostgREST)
   const loadAvailableDates = useCallback(
     async (baseToday?: string) => {
-      if (!isAuthenticated) return;
+      if (!(await hasActiveAuthSession())) return;
       const activeToday = baseToday || todayStrRef.current;
       try {
         const { data, error } = await supabase.rpc('get_available_operational_dates');
+        if (!isSessionReadySync()) return;
         if (error) {
           console.warn('Could not load available dates via RPC', error);
           setAvailableDates((prev) =>
@@ -360,12 +390,12 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         console.warn('Could not load available dates', err);
       }
     },
-    [isAuthenticated]
+    [hasActiveAuthSession, isSessionReadySync]
   );
 
   // Cargar reportes semanales desde PostgreSQL
   const loadWeeklyReports = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!(await hasActiveAuthSession())) return;
     try {
       const { data, error } = await supabase
         .from('weekly_reports')
@@ -373,13 +403,14 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .order('year', { ascending: false })
         .order('week_number', { ascending: false });
 
+      if (!isSessionReadySync()) return;
       if (!error && data) {
         setWeeklyReports(data.map(mapDbWeeklyReport));
       }
     } catch (err) {
       console.warn('Could not load weekly reports', err);
     }
-  }, [isAuthenticated]);
+  }, [hasActiveAuthSession, isSessionReadySync]);
 
   const saveWeeklyReport = async (report: WeeklyMemberReport): Promise<{ error: any }> => {
     if (!isAuthenticated) return { error: 'Debes iniciar sesión.' };
@@ -437,7 +468,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Cargar socios, horas individuales, configuración, asistencia y cierre de una fecha desde PostgreSQL
   const loadDayData = useCallback(
     async (dateToLoad: string) => {
-      if (!isAuthenticated) return;
+      if (!(await hasActiveAuthSession())) return;
       const seq = ++dayLoadSeqRef.current;
       setLoading(true);
       try {
@@ -474,7 +505,11 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (attendanceRes.error) throw attendanceRes.error;
         if (closureRes.error) throw closureRes.error;
 
-        if (seq !== dayLoadSeqRef.current || dateToLoad !== selectedDateRef.current) {
+        if (
+          !isSessionReadySync() ||
+          seq !== dayLoadSeqRef.current ||
+          dateToLoad !== selectedDateRef.current
+        ) {
           return;
         }
 
@@ -522,13 +557,18 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch (e) {
         console.warn('Error loading day data from Supabase', e);
       } finally {
-        if (seq === dayLoadSeqRef.current && dateToLoad === selectedDateRef.current) {
+        if (
+          isSessionReadySync() &&
+          seq === dayLoadSeqRef.current &&
+          dateToLoad === selectedDateRef.current
+        ) {
+          setLoadedDate(dateToLoad);
           setLoading(false);
           setHasInitialLoaded(true);
         }
       }
     },
-    [isAuthenticated, activeCollectorsCount, buildShiftsFromDb]
+    [hasActiveAuthSession, isSessionReadySync, activeCollectorsCount, buildShiftsFromDb]
   );
 
   // Limpiar estado al cerrar sesión
@@ -542,6 +582,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setDailyAttendance([]);
       setDailyClosure(null);
       setDailySettingsNotes('');
+      setLoadedDate(null);
       setLoading(false);
       setHasInitialLoaded(false);
       const freshToday = getBuenosAiresDateString();
@@ -551,26 +592,29 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return;
     }
 
-    loadAvailableDates();
-    loadWeeklyReports();
-  }, [isAuthenticated, loadAvailableDates, loadWeeklyReports, setSelectedDate]);
+    if (canSessionQuery) {
+      loadAvailableDates();
+      loadWeeklyReports();
+    }
+  }, [isAuthenticated, canSessionQuery, loadAvailableDates, loadWeeklyReports, setSelectedDate]);
 
   // Cargar datos cuando cambia la fecha seleccionada o la sesión
   useEffect(() => {
-    if (isAuthenticated) {
+    if (canSessionQuery) {
       loadDayData(selectedDate);
     }
-  }, [isAuthenticated, selectedDate, loadDayData]);
+  }, [canSessionQuery, selectedDate, loadDayData]);
 
   // Control automático de cambio de jornada a las 00:00 hs (America/Argentina/Buenos_Aires)
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!canSessionQuery) return;
 
     let cancelled = false;
 
     const verifyOperationalDay = async () => {
+      if (cancelled || !isSessionReadySync()) return;
       const serverToday = await fetchOperationalDate();
-      if (cancelled) return;
+      if (cancelled || !isSessionReadySync()) return;
 
       if (serverToday !== todayStrRef.current) {
         const previousToday = todayStrRef.current;
@@ -592,7 +636,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
 
         await loadAvailableDates(serverToday);
-        if (selectedDateRef.current === serverToday) {
+        if (!cancelled && isSessionReadySync() && selectedDateRef.current === serverToday) {
           await loadDayData(serverToday);
         }
       }
@@ -618,11 +662,11 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       window.removeEventListener('online', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [isAuthenticated, fetchOperationalDate, buildShiftsFromDb, loadAvailableDates, loadDayData, setSelectedDate]);
+  }, [canSessionQuery, isSessionReadySync, fetchOperationalDate, buildShiftsFromDb, loadAvailableDates, loadDayData, setSelectedDate]);
 
   // Suscripción Realtime en todas las tablas operativas (incluyendo daily_attendance y daily_closures)
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!canSessionQuery) return;
 
     const channel = supabase
       .channel(`msf3-live-${selectedDate}`)
@@ -630,6 +674,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         'postgres_changes',
         { event: '*', schema: 'public', table: 'socios' },
         (payload: any) => {
+          if (!isSessionReadySync()) return;
           const newRow = payload?.new;
           const oldRow = payload?.old;
           if (
@@ -647,6 +692,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         'postgres_changes',
         { event: '*', schema: 'public', table: 'daily_settings' },
         (payload: any) => {
+          if (!isSessionReadySync()) return;
           if (
             payload.new?.operational_date === selectedDate ||
             payload.old?.operational_date === selectedDate
@@ -659,6 +705,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         'postgres_changes',
         { event: '*', schema: 'public', table: 'captor_daily_hours' },
         (payload: any) => {
+          if (!isSessionReadySync()) return;
           if (
             payload.new?.operational_date === selectedDate ||
             payload.old?.operational_date === selectedDate
@@ -671,6 +718,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         'postgres_changes',
         { event: '*', schema: 'public', table: 'daily_attendance' },
         (payload: any) => {
+          if (!isSessionReadySync()) return;
           if (
             payload.new?.operational_date === selectedDate ||
             payload.old?.operational_date === selectedDate
@@ -683,6 +731,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         'postgres_changes',
         { event: '*', schema: 'public', table: 'daily_closures' },
         (payload: any) => {
+          if (!isSessionReadySync()) return;
           if (
             payload.new?.operational_date === selectedDate ||
             payload.old?.operational_date === selectedDate
@@ -696,10 +745,12 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         'postgres_changes',
         { event: '*', schema: 'public', table: 'weekly_reports' },
         () => {
+          if (!isSessionReadySync()) return;
           loadWeeklyReports();
         }
       )
       .subscribe((status) => {
+        if (!isSessionReadySync()) return;
         setIsConnected(status === 'SUBSCRIBED');
         if (status === 'SUBSCRIBED') {
           loadDayData(selectedDate);
@@ -709,7 +760,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [isAuthenticated, selectedDate, loadDayData, loadAvailableDates, loadWeeklyReports]);
+  }, [canSessionQuery, isSessionReadySync, selectedDate, loadDayData, loadAvailableDates, loadWeeklyReports]);
 
   const refreshData = async () => {
     await Promise.all([loadDayData(selectedDate), loadAvailableDates(), loadWeeklyReports()]);
@@ -1494,6 +1545,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         stats,
         loading,
         hasInitialLoaded,
+        loadedDate,
         isConnected,
         myHours,
         pendingOfflinePartners,

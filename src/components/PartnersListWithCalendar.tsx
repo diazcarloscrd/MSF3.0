@@ -64,6 +64,8 @@ export const PartnersListWithCalendar: React.FC = () => {
     updateMemberHours,
     isViewingHistory,
     selectedDate,
+    loadedDate,
+    hasInitialLoaded,
     todayStr,
     setSelectedDate,
     availableDates,
@@ -244,7 +246,10 @@ export const PartnersListWithCalendar: React.FC = () => {
     setConfirmDeleteId(null);
   };
 
+  const isDateHydrating = !hasInitialLoaded || loadedDate !== selectedDate;
+
   const handleExportCsv = () => {
+    if (isDateHydrating) return;
     const csv = exportPartnersToCsv(filtered);
     const suffix = selectedMemberOption ? `-${selectedMemberOption.display_name.toLowerCase().replace(/\s+/g, '-')}` : '';
     downloadCsv(`msf-socios-${selectedDate}${suffix}.csv`, csv);
@@ -328,7 +333,7 @@ export const PartnersListWithCalendar: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 pt-3 border-t border-neutral-100">
         <div>
           <h3 className="text-xs font-black text-neutral-900 uppercase tracking-wider flex items-center gap-2">
-            HISTORIAL DE SOCIOS ({filtered.length})
+            HISTORIAL DE SOCIOS ({isDateHydrating ? '...' : filtered.length})
           </h3>
           <p className="text-[11px] text-neutral-500 font-medium">
             Registros ordenados cronológicamente
@@ -359,7 +364,7 @@ export const PartnersListWithCalendar: React.FC = () => {
           <button
             type="button"
             onClick={handleExportCsv}
-            disabled={filtered.length === 0}
+            disabled={isDateHydrating || filtered.length === 0}
             className="min-h-[44px] px-3.5 py-2 bg-neutral-900 hover:bg-black disabled:bg-neutral-300 disabled:text-neutral-500 text-white text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
@@ -499,7 +504,16 @@ export const PartnersListWithCalendar: React.FC = () => {
       )}
 
       {/* LISTADO */}
-      {filtered.length === 0 ? (
+      {isDateHydrating ? (
+        <div
+          className="text-center py-10 border-2 border-dashed border-[#E2DBD0] rounded-xl animate-pulse"
+          aria-busy="true"
+        >
+          <p className="text-xs font-bold text-neutral-500">
+            Cargando socios del {formatBuenosAiresDate(selectedDate)}...
+          </p>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="text-center py-12 border-2 border-dashed border-[#E2DBD0] rounded-xl">
           <p className="text-sm font-bold text-neutral-400">
             No se encontraron socios registrados para el {formatBuenosAiresDate(selectedDate)}.

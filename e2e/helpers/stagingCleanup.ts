@@ -8,6 +8,7 @@ import {
 
 interface AuthTokenResponse {
   access_token: string;
+  expires_in?: number;
   user: { id: string; email?: string };
 }
 
@@ -62,32 +63,89 @@ function normalizePaymentMethodId(
   }
 }
 
+const jwtCache = new Map<
+  string,
+  { email: string; password: string; token: AuthTokenResponse; expiresAtMs: number }
+>();
+const jwtInFlight = new Map<string, Promise<AuthTokenResponse>>();
+
 export async function getJwtForAccount(
   email: string,
-  password: string
+  password: string,
+  forceRefresh = false
 ): Promise<AuthTokenResponse> {
   assertStagingTarget();
-  const res = await fetch(
-    `${STAGING_SUPABASE_URL}/auth/v1/token?grant_type=password`,
-    {
-      method: 'POST',
-      headers: {
-        apikey: STAGING_SUPABASE_ANON_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email, password }),
+  const cacheKey = `${email}::${password}`;
+  if (forceRefresh) {
+    jwtCache.delete(cacheKey);
+  }
+  const cached = jwtCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAtMs - 120_000) {
+    return cached.token;
+  }
+
+  const existingPromise = jwtInFlight.get(cacheKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const fetchPromise = (async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await fetch(
+        `${STAGING_SUPABASE_URL}/auth/v1/token?grant_type=password`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: STAGING_SUPABASE_ANON_KEY,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email, password }),
+        }
+      );
+      if (res.status === 429 && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+        continue;
+      }
+      await assertOk(res, `staging auth for ${email}`);
+      const token = (await res.json()) as AuthTokenResponse;
+      const ttlSec = typeof token.expires_in === 'number' ? token.expires_in : 3600;
+      jwtCache.set(cacheKey, {
+        email,
+        password,
+        token,
+        expiresAtMs: Date.now() + ttlSec * 1000,
+      });
+      return token;
     }
-  );
-  await assertOk(res, `staging auth for ${email}`);
-  return (await res.json()) as AuthTokenResponse;
+    throw new Error(`[stagingCleanup] staging auth for ${email} exhausted retries`);
+  })();
+
+  jwtInFlight.set(cacheKey, fetchPromise);
+  try {
+    return await fetchPromise;
+  } finally {
+    jwtInFlight.delete(cacheKey);
+  }
 }
 
-export async function getAdminJwt(): Promise<string> {
+export async function getAdminJwt(forceRefresh = false): Promise<string> {
   const { access_token } = await getJwtForAccount(
     STAGING_ACCOUNTS.carlos.email,
-    STAGING_ACCOUNTS.carlos.password
+    STAGING_ACCOUNTS.carlos.password,
+    forceRefresh
   );
   return access_token;
+}
+
+async function refreshJwtIfCached(jwt: string): Promise<string | null> {
+  for (const [key, entry] of jwtCache.entries()) {
+    if (entry.token.access_token === jwt) {
+      jwtCache.delete(key);
+      const fresh = await getJwtForAccount(entry.email, entry.password, true);
+      return fresh.access_token;
+    }
+  }
+  return null;
 }
 
 async function restFetch(
@@ -96,15 +154,24 @@ async function restFetch(
   init: RequestInit = {}
 ): Promise<Response> {
   assertStagingTarget();
-  return fetch(`${STAGING_SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
-    ...init,
-    headers: {
-      apikey: STAGING_SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${jwt}`,
-      'Content-Type': 'application/json',
-      ...(init.headers || {}),
-    },
-  });
+  const doFetch = (token: string) =>
+    fetch(`${STAGING_SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
+      ...init,
+      headers: {
+        apikey: STAGING_SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(init.headers || {}),
+      },
+    });
+  const res = await doFetch(jwt);
+  if (res.status === 401) {
+    const refreshed = await refreshJwtIfCached(jwt);
+    if (refreshed) {
+      return doFetch(refreshed);
+    }
+  }
+  return res;
 }
 
 export async function createTestSocioAsAccount(
@@ -435,8 +502,40 @@ export async function restoreDayState(
     const snapshotAttUsers = new Set(
       snapshot.dailyAttendance.map((r) => String(r.user_id))
     );
+    const [activeSociosRes, activeHoursRes] = await Promise.all([
+      restFetch(`socios?operational_date=eq.${date}&select=created_by`, jwt),
+      restFetch(
+        `captor_daily_hours?operational_date=eq.${date}&select=user_id,hours_worked`,
+        jwt
+      ),
+    ]);
+    const usersWithActivity = new Set<string>();
+    if (activeSociosRes.ok) {
+      const socioRows = (await activeSociosRes.json()) as Array<{
+        created_by: string | null;
+      }>;
+      for (const s of socioRows) {
+        if (s.created_by) usersWithActivity.add(String(s.created_by));
+      }
+    }
+    if (activeHoursRes.ok) {
+      const hourRows = (await activeHoursRes.json()) as Array<{
+        user_id: string;
+        hours_worked: number;
+      }>;
+      for (const h of hourRows) {
+        if (Number(h.hours_worked || 0) > 0) {
+          usersWithActivity.add(String(h.user_id));
+        }
+      }
+    }
+
     for (const row of currentAtt) {
-      if (!snapshotAttUsers.has(row.user_id) && row.is_present !== false) {
+      if (
+        !snapshotAttUsers.has(row.user_id) &&
+        row.is_present !== false &&
+        !usersWithActivity.has(row.user_id)
+      ) {
         const patchAttRes = await restFetch(
           `daily_attendance?operational_date=eq.${date}&user_id=eq.${encodeURIComponent(row.user_id)}`,
           jwt,
@@ -445,6 +544,12 @@ export async function restoreDayState(
             body: JSON.stringify({ is_present: false }),
           }
         );
+        if (patchAttRes.status === 400) {
+          const errText = await patchAttRes.clone().text().catch(() => '');
+          if (errText.includes('22023') || /socios u horas cargadas/i.test(errText)) {
+            continue;
+          }
+        }
         await assertOk(
           patchAttRes,
           `reset test daily_attendance(${date}, ${row.user_id})`
@@ -559,18 +664,17 @@ export async function setCaptorHoursAdmin(
 export async function deactivateTestUsersByPrefix(
   prefixes: readonly string[] = ['e2e_test_', 'e2e_life_']
 ): Promise<void> {
-  const jwt = await getAdminJwt();
+  let jwt = await getAdminJwt();
   const profiles = await getProfiles();
   for (const p of profiles) {
     if (!p.is_active) continue;
     if (!prefixes.some((pref) => p.username.startsWith(pref))) continue;
-    const res = await fetch(
-      `${STAGING_SUPABASE_URL}/functions/v1/admin-team-manager`,
-      {
+    const callEdge = (token: string) =>
+      fetch(`${STAGING_SUPABASE_URL}/functions/v1/admin-team-manager`, {
         method: 'POST',
         headers: {
           apikey: STAGING_SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${jwt}`,
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -578,8 +682,12 @@ export async function deactivateTestUsersByPrefix(
           user_id: p.user_id,
           is_active: false,
         }),
-      }
-    );
+      });
+    let res = await callEdge(jwt);
+    if (res.status === 401) {
+      jwt = await getAdminJwt(true);
+      res = await callEdge(jwt);
+    }
     await assertOk(res, `deactivateTestUsersByPrefix(${p.username})`);
   }
 }

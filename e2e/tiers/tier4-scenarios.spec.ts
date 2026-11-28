@@ -25,6 +25,7 @@ import {
   deleteSocioById,
   deleteTestSociosBySentinel,
   getJwtForAccount,
+  getSociosForDate,
   restoreDayState,
   restoreWeeklyReports,
   setCaptorHoursAdmin,
@@ -105,7 +106,11 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
         .getByRole('button', { name: /Editar|Modificar/i })
         .first()
         .click();
-      const editBox = page.locator('div').filter({ hasText: /Editando Socio/i }).last();
+      const editBox = page
+        .locator('div')
+        .filter({ hasText: /Editando Socio/i })
+        .filter({ has: page.getByRole('button', { name: /Guardar cambios/i }) })
+        .last();
       await editBox.locator('input[type="number"]').nth(1).fill('99453');
       await editBox.getByRole('button', { name: /Guardar cambios/i }).click();
       await expect(partnerCardByAmount(page, 99453)).toBeVisible({
@@ -183,6 +188,7 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
         timeout: 10_000,
       });
       await confirmMoveDate(page, yesterday, dialog);
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
 
       await openAuditTabFilters(page, { action: 'MOVE_DATE' });
       await expect(auditActionBadge(page, /\bMOVE_DATE\b/i)).toBeVisible({
@@ -192,6 +198,9 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
       await switchTab(page, TAB_PATTERNS.CIERRE);
       const note = makeTestTag('T402');
       await saveOfficialClosure(page, note);
+      await expect(
+        page.getByText(/Cierre oficial guardado/i).first()
+      ).toBeVisible({ timeout: 15_000 });
       await page.getByRole('button', { name: /Copiar Resumen/i }).click();
       const copied = await page.evaluate(() => navigator.clipboard.readText());
       expect(copied).toContain('RESUMEN GENERAL');
@@ -231,6 +240,11 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
         })
         .first()
         .click();
+      await expect(
+        page.getByText(/confirmada para todo el equipo/i).first()
+      ).toBeVisible({
+        timeout: 20_000,
+      });
       await expect(page.getByText(/Confirmada/i).first()).toBeVisible({
         timeout: 15_000,
       });
@@ -256,6 +270,11 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
         })
         .first()
         .click();
+      await expect(
+        page.getByText(/confirmada para todo el equipo/i).first()
+      ).toBeVisible({
+        timeout: 20_000,
+      });
       await expect(page.getByText(/Confirmada/i).first()).toBeVisible({
         timeout: 15_000,
       });
@@ -313,6 +332,9 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
       await page.getByPlaceholder(/contrase[ñn]a/i).first().fill(pass1);
       await page.getByRole('button', { name: /Crear|Guardar/i }).first().click();
 
+      await expect(
+        page.getByText(/creado correctamente/i).first()
+      ).toBeVisible({ timeout: 15_000 });
       const row = page.locator('tr, div').filter({ hasText: uname }).last();
       await expect(row).toBeVisible({ timeout: 15_000 });
       await logout(page);
@@ -331,8 +353,10 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
 
       await switchTab(page, TAB_PATTERNS.SOCIOS);
       await expect(
-        page.getByText(new RegExp(`${fullName}\\s*\\(1\\)`, 'i')).first()
-      ).toBeVisible();
+        page
+          .getByRole('button', { name: new RegExp(`${fullName}\\s*\\(1\\)`, 'i') })
+          .first()
+      ).toBeVisible({ timeout: 15_000 });
       await switchTab(page, TAB_PATTERNS.CIERRE);
       expect(await readWhatsAppClosureText(page)).toContain(`${fullName}:`);
       await logout(page);
@@ -353,6 +377,9 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
         .getByRole('button', { name: /Confirmar|Guardar|Restablecer/i })
         .last()
         .click();
+      await expect(
+        page.getByText(/restablecida correctamente/i).first()
+      ).toBeVisible({ timeout: 15_000 });
       await logout(page);
 
       await page.setViewportSize({ width: 390, height: 844 });
@@ -368,14 +395,18 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
         timeout: 15_000,
       });
       await openAuditTabFilters(page);
-      await expect(page.getByText(new RegExp(uname, 'i')).first()).toBeVisible({
+      await expect(
+        page.locator('article').filter({ hasText: new RegExp(uname, 'i') }).first()
+      ).toBeVisible({
         timeout: 15_000,
       });
       await logout(page);
 
       await attemptLoginWithCredentials(page, uname, pass2);
       await expect(
-        page.getByText(/inactiv|deshabilitad|no est[aá] habilitad/i).first()
+        page
+          .getByText(/inactiv|deshabilitad|no (?:est[aá]|se encuentra) habilitad/i)
+          .first()
       ).toBeVisible({ timeout: 15_000 });
     } finally {
       await restoreDayState(snapToday, {
@@ -557,6 +588,11 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
       });
       await selectStatsCollector(page, 'Nicolas');
 
+      await expect(
+        page.locator('main').getByText(/^1\s*pt$/i).first()
+      ).toBeVisible({
+        timeout: 15_000,
+      });
       const dashText = await page.locator('main').innerText();
       expect(dashText).toMatch(/\b1\s*pt\b/i);
       expect(dashText).toMatch(/\b5\b/);
@@ -626,11 +662,21 @@ test.describe('Tier 4 — End-to-End Multi-Role Scenarios (T4-01..T4-08, 8 Cases
             apikey: STAGING_SUPABASE_ANON_KEY,
             Authorization: `Bearer ${access_token}`,
             'Content-Type': 'application/json',
+            Prefer: 'return=representation',
           },
           body: JSON.stringify({ operational_date: yesterday }),
         }
       );
-      expect(moveRes.ok).toBe(false);
+      const movedRows = moveRes.ok
+        ? ((await moveRes.json()) as Array<Record<string, unknown>>)
+        : [];
+      expect(moveRes.ok === false || movedRows.length === 0).toBe(true);
+      const todaySocios = await getSociosForDate(today);
+      const unchangedForeign = todaySocios.find(
+        (s) => String(s.id) === foreignId
+      );
+      expect(unchangedForeign).toBeDefined();
+      expect(unchangedForeign?.operational_date).toBe(today);
 
       // Future date probe
       const futureRes = await fetch(`${STAGING_SUPABASE_URL}/rest/v1/socios`, {

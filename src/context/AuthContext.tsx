@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { DbProfileRow, Profile, TeamMember } from '../types/database';
 import {
@@ -20,6 +20,9 @@ interface AuthContextType {
   lastUsername: string;
   isAdmin: boolean;
   isAuthenticated: boolean;
+  isSigningOut: boolean;
+  isAuthSigningOut: () => boolean;
+  isAuthSessionActive: () => boolean;
   loading: boolean;
   showLoginModal: boolean;
   openLoginModal: () => void;
@@ -42,11 +45,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentMember, setCurrentMember] = useState<TeamMember | null>(null);
   const [lastUsername, setLastUsernameState] = useState<string>(() => getLastUsername());
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isSigningOut, setIsSigningOut] = useState<boolean>(false);
+  const isSigningOutRef = useRef<boolean>(false);
+  const isSessionActiveRef = useRef<boolean>(false);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
 
   const clearLocalSessionState = useCallback(() => {
+    isSessionActiveRef.current = false;
     try {
       localStorage.removeItem('msf_active_member_id');
       localStorage.removeItem('msf_is_authenticated');
@@ -172,6 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfile(mapDbProfileToProfile(ownRow, session.user.email || null));
         setIsAdmin(isUserAdmin);
         setCurrentMember(activeMember);
+        isSessionActiveRef.current = true;
         setIsAuthenticated(true);
 
         try {
@@ -192,8 +200,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const refreshTeamMembers = useCallback(async () => {
+    if (isSigningOutRef.current) return;
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token || isSigningOutRef.current) return;
+    } catch {
+      return;
+    }
+
     const result = await fetchAndApplyProfiles();
-    if (!result) return;
+    if (!result || isSigningOutRef.current) return;
 
     const { activeOnly, allMapped } = result;
     const signedInUserId = user?.id ?? profile?.id ?? null;
@@ -269,6 +287,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const res = await supabase.auth.signInWithPassword({ email, password: pass });
         if (res.error || !res.data?.session) {
+          const errCode = (res.error as { code?: string } | null)?.code ?? '';
+          const errMsg = res.error?.message ?? '';
+          if (errCode === 'user_banned' || /banned|disabled/i.test(errMsg)) {
+            return {
+              error: 'Esta cuenta no se encuentra habilitada. Consultá al administrador.',
+            };
+          }
           return { error: 'Usuario o contraseña incorrectos.' };
         }
 
@@ -287,11 +312,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const signOut = useCallback(async () => {
-    clearLocalSessionState();
+    if (isSigningOutRef.current) return;
+    isSigningOutRef.current = true;
+    isSessionActiveRef.current = false;
+    setIsSigningOut(true);
     try {
-      await supabase.auth.signOut();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await Promise.race([
+          supabase.auth.signOut({ scope: 'local' }).catch(() => {}),
+          new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+        ]);
+      } else {
+        const result = await Promise.race([
+          supabase.auth.signOut(),
+          new Promise<{ error: Error }>((resolve) => {
+            setTimeout(() => resolve({ error: new Error('signOut timeout') }), 3000);
+          }),
+        ]);
+        if (result?.error) {
+          await Promise.race([
+            supabase.auth.signOut({ scope: 'local' }).catch(() => {}),
+            new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+          ]);
+        }
+      }
     } catch {
-      // Ignore network errors on signOut
+      await Promise.race([
+        supabase.auth.signOut({ scope: 'local' }).catch(() => {}),
+        new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+      ]);
+    } finally {
+      clearLocalSessionState();
+      isSigningOutRef.current = false;
+      setIsSigningOut(false);
     }
   }, [clearLocalSessionState]);
 
@@ -311,6 +364,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [isAdmin, teamMembers]
   );
 
+  const isAuthSigningOut = useCallback(() => isSigningOutRef.current, []);
+  const isAuthSessionActive = useCallback(
+    () => isSessionActiveRef.current && !isSigningOutRef.current,
+    []
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -322,6 +381,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lastUsername,
         isAdmin,
         isAuthenticated,
+        isSigningOut,
+        isAuthSigningOut,
+        isAuthSessionActive,
         loading,
         showLoginModal,
         openLoginModal: () => setShowLoginModal(true),

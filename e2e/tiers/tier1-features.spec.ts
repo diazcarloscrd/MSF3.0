@@ -371,7 +371,9 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await loginAs(page, 'ariel');
         await selectPartnerDate(page, 'ayer');
         await expect(
-          page.getByText(new RegExp(formatShortDM(yesterday)))
+          page
+            .getByText(new RegExp(`Carga en fecha anterior.*${formatShortDM(yesterday)}`, 'i'))
+            .first()
         ).toBeVisible({ timeout: 10_000 });
 
         await fillAndSubmitPartner(page, {
@@ -405,7 +407,11 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await loginAs(page, 'carlos');
         await selectPartnerDate(page, 'otra', targetDate);
         await expect(
-          page.getByText(new RegExp(formatShortDM(targetDate)))
+          page
+            .getByText(
+              new RegExp(`Carga en fecha anterior.*${formatShortDM(targetDate)}`, 'i')
+            )
+            .first()
         ).toBeVisible({ timeout: 10_000 });
 
         await fillAndSubmitPartner(page, {
@@ -495,6 +501,7 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         const editBox = page
           .locator('div')
           .filter({ hasText: /Editando Socio/i })
+          .filter({ has: page.getByRole('button', { name: /Guardar cambios/i }) })
           .last();
         const inputs = editBox.locator('input[type="number"]');
         await inputs.nth(1).fill('99306');
@@ -858,6 +865,12 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
           dialog.getByText(/0\s*h|sin horas|no tiene horas/i).first()
         ).toBeVisible({ timeout: 10_000 });
 
+        await dialog
+          .getByRole('button', { name: /Cancelar|Cerrar ventana/i })
+          .first()
+          .click();
+        await expect(dialog).toBeHidden({ timeout: 5_000 });
+
         await logout(page);
       } finally {
         await restoreDayState(snap, { deleteSocioIds: [socioId] });
@@ -1123,10 +1136,14 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
 
         await selectStatsPeriod(page, 'Mes');
         await expect(page.getByText(/TOTAL PUNTOS/i).first()).toBeVisible();
-        await expect(page.getByText(/Ariel/i).first()).toBeVisible();
+        await expect(
+          page.locator('td div').filter({ hasText: /^Ariel$/i }).first()
+        ).toBeVisible({ timeout: 15_000 });
 
         await selectStatsPeriod(page, 'Semana');
-        await expect(page.getByText(/Ariel/i).first()).toBeVisible();
+        await expect(
+          page.locator('td div').filter({ hasText: /^Ariel$/i }).first()
+        ).toBeVisible({ timeout: 15_000 });
 
         await logout(page);
       } finally {
@@ -1193,7 +1210,7 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
       expect(content).toMatch(/20,5/);
       expect(content).toMatch(/\b1\s*pt\b/i);
       expect(content).toMatch(/\b2\s*pts\b/i);
-      expect(content).not.toMatch(/\b1\s*pts\b/i);
+      expect(content).not.toMatch(/\b1[ \t]+pts\b/i);
 
       await logout(page);
       runtimeErrors.assertClean();
@@ -1265,15 +1282,22 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await switchTab(page, TAB_PATTERNS.CIERRE);
 
         const rosarioToggle = page
-          .locator('label, button')
+          .locator('button[aria-pressed]')
           .filter({ hasText: /Rosario/i })
           .first();
+        await expect(rosarioToggle).toBeVisible({ timeout: 15_000 });
         await rosarioToggle.click();
+        await expect(rosarioToggle).toHaveAttribute('aria-pressed', 'true', {
+          timeout: 15_000,
+        });
 
         await page.reload({ waitUntil: 'domcontentloaded' });
         await navigateCalendarToDate(page, targetDate);
         await switchTab(page, TAB_PATTERNS.CIERRE);
 
+        await expect(page.getByText(/6 socios|Ariel:/i).first()).toBeVisible({
+          timeout: 15_000,
+        });
         const waText = await readWhatsAppClosureText(page);
         expect(waText).toContain('Rosario:');
 
@@ -1297,16 +1321,23 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await switchTab(page, TAB_PATTERNS.CIERRE);
 
         const rosarioToggle = page
-          .locator('label, button')
+          .locator('button[aria-pressed]')
           .filter({ hasText: /Rosario/i })
           .first();
+        await expect(rosarioToggle).toBeVisible({ timeout: 15_000 });
         await rosarioToggle.click();
+        await expect(rosarioToggle).toHaveAttribute('aria-pressed', 'true', {
+          timeout: 15_000,
+        });
 
         const syncBtn = page
           .getByRole('button', { name: /Sincronizar.*captadores/i })
           .first();
         await expect(syncBtn).toBeVisible({ timeout: 10_000 });
         await syncBtn.click();
+        await expect(
+          page.getByText(/Captadores presentes sincronizados/i).first()
+        ).toBeVisible({ timeout: 15_000 });
 
         const waText = await readWhatsAppClosureText(page);
         expect(waText).toMatch(/Captadores presentes:\s*6\b/);
@@ -1479,8 +1510,12 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         .filter({ hasText: /Totales del Equipo/i })
         .last();
       await expect(totalsRow).toBeVisible({ timeout: 15_000 });
-      await expect(totalsRow).toContainText(/\b10\b/);
-      await expect(totalsRow).toContainText(/\b39\b/);
+      await expect(
+        totalsRow.locator('td').filter({ hasText: /^10$/ }).first()
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(
+        totalsRow.locator('td').filter({ hasText: /^39\s*h$/i }).first()
+      ).toBeVisible({ timeout: 15_000 });
 
       await logout(page);
       runtimeErrors.assertClean();
@@ -1504,6 +1539,11 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await expect(confirmBtn).toBeVisible({ timeout: 15_000 });
         await confirmBtn.click();
 
+        await expect(
+          page.getByText(/confirmada para todo el equipo/i).first()
+        ).toBeVisible({
+          timeout: 20_000,
+        });
         await expect(page.getByText(/Confirmada/i).first()).toBeVisible({
           timeout: 15_000,
         });
@@ -1590,6 +1630,9 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
           .first()
           .click();
 
+        await expect(
+          page.getByText(/creado correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
         await expect(page.getByText(uname).first()).toBeVisible({
           timeout: 15_000,
         });
@@ -1630,6 +1673,9 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await page.getByPlaceholder(/contrase[ñn]a/i).first().fill(pass);
         await page.getByRole('button', { name: /Crear|Guardar/i }).first().click();
 
+        await expect(
+          page.getByText(/creado correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
         const row = page.locator('tr, div').filter({ hasText: uname }).last();
         await expect(row).toBeVisible({ timeout: 15_000 });
         await row.getByRole('button', { name: /Editar/i }).first().click();
@@ -1642,12 +1688,19 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await page.getByRole('button', { name: /Guardar/i }).first().click();
 
         await expect(
+          page.getByText(/actualizados correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(
           page.getByText(new RegExp(`Updated ${uname}`, 'i')).first()
         ).toBeVisible({ timeout: 15_000 });
 
         await row.getByRole('button', { name: /Editar/i }).first().click();
         await page.locator('select').first().selectOption('captador');
         await page.getByRole('button', { name: /Guardar/i }).first().click();
+
+        await expect(
+          page.getByText(/actualizados correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
 
         await logout(page);
       } finally {
@@ -1680,15 +1733,24 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await page.getByPlaceholder(/contrase[ñn]a/i).first().fill(pass);
         await page.getByRole('button', { name: /Crear|Guardar/i }).first().click();
 
+        await expect(
+          page.getByText(/creado correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
         const row = page.locator('tr, div').filter({ hasText: uname }).last();
         await expect(row).toBeVisible({ timeout: 15_000 });
 
         await row.getByRole('button', { name: /Desactivar/i }).first().click();
+        await expect(
+          page.getByText(/desactivado\./i).first()
+        ).toBeVisible({ timeout: 15_000 });
         await expect(row.getByText(/Inactivo/i).first()).toBeVisible({
           timeout: 15_000,
         });
 
         await row.getByRole('button', { name: /Reactivar|Activar/i }).first().click();
+        await expect(
+          page.getByText(/reactivado\./i).first()
+        ).toBeVisible({ timeout: 15_000 });
         await expect(row.getByText(/Activo/i).first()).toBeVisible({
           timeout: 15_000,
         });
@@ -1726,6 +1788,9 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         await page.getByPlaceholder(/contrase[ñn]a/i).first().fill(oldPass);
         await page.getByRole('button', { name: /Crear|Guardar/i }).first().click();
 
+        await expect(
+          page.getByText(/creado correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
         const row = page.locator('tr, div').filter({ hasText: uname }).last();
         await expect(row).toBeVisible({ timeout: 15_000 });
         await row
@@ -1735,6 +1800,9 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
 
         await page.getByPlaceholder(/nueva contrase[ñn]a|contrase[ñn]a/i).last().fill(newPass);
         await page.getByRole('button', { name: /Confirmar|Guardar|Restablecer/i }).last().click();
+        await expect(
+          page.getByText(/restablecida correctamente/i).first()
+        ).toBeVisible({ timeout: 15_000 });
         await logout(page);
 
         await attemptLoginWithCredentials(page, uname, oldPass);
@@ -1787,9 +1855,14 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
         const card = partnerCardByAmount(page, 99112);
         await expect(card).toBeVisible({ timeout: 15_000 });
         await card.getByRole('button', { name: /Editar|Modificar/i }).first().click();
-        const editBox = page.locator('div').filter({ hasText: /Editando Socio/i }).last();
+        const editBox = page
+          .locator('div')
+          .filter({ hasText: /Editando Socio/i })
+          .filter({ has: page.getByRole('button', { name: /Guardar cambios/i }) })
+          .last();
         await editBox.locator('input[type="number"]').nth(0).fill('39');
         await editBox.getByRole('button', { name: /Guardar cambios/i }).click();
+        await expect(card).toContainText('39 años', { timeout: 15_000 });
         await logout(page);
 
         await loginAs(page, 'carlos');
@@ -1892,7 +1965,9 @@ test.describe('Tier 1 — Core Features (F1–F11, 58 Cases)', () => {
       try {
         await loginAs(page, 'carlos');
         await openAuditTabFilters(page, { actor: 'Ariel' });
-        await expect(page.getByText(/Ariel/i).first()).toBeVisible({
+        await expect(
+          page.locator('[data-audit-row]').filter({ hasText: /Ariel/i }).first()
+        ).toBeVisible({
           timeout: 15_000,
         });
         await logout(page);

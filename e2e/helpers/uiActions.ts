@@ -257,15 +257,17 @@ export async function selectStatsPeriod(
   range?: { start: string; end: string }
 ): Promise<void> {
   const periodBtn = page
-    .getByRole('button', { name: new RegExp(`^${period}$|${period}`, 'i') })
+    .locator('main')
+    .getByRole('button', { name: new RegExp(`^${period}$`, 'i') })
     .first();
+  const select = page
+    .locator('select')
+    .filter({ hasText: /Día actual|Rango personalizado/i })
+    .first();
+  await expect(periodBtn.or(select)).toBeVisible({ timeout: 10_000 });
   if (await periodBtn.isVisible().catch(() => false)) {
     await periodBtn.click();
   } else {
-    const select = page
-      .locator('select')
-      .filter({ hasText: /Día actual|Rango personalizado/i })
-      .first();
     await expect(select).toBeVisible({ timeout: 10_000 });
     await select.selectOption({ label: period });
   }
@@ -330,7 +332,7 @@ export async function selectWeeklyYearAndWeek(
 export async function openTeamManagement(page: Page): Promise<void> {
   await switchTab(page, TAB_PATTERNS.EQUIPO);
   await expect(
-    page.getByText(/Gesti[oó]n de Equipo|Equipo/i).first()
+    page.getByRole('heading', { name: /Gesti[oó]n de Equipo/i }).first()
   ).toBeVisible({ timeout: 10_000 });
 }
 
@@ -340,7 +342,7 @@ export async function openAuditTabFilters(
 ): Promise<void> {
   await switchTab(page, TAB_PATTERNS.AUDITORIA);
   await expect(
-    page.getByText(/Auditor[ií]a/i).first()
+    page.getByRole('heading', { name: /Auditor[ií]a/i }).first()
   ).toBeVisible({ timeout: 10_000 });
 
   if (opts?.action) {
@@ -362,20 +364,13 @@ export async function openAuditTabFilters(
       .locator('select')
       .filter({ hasText: /Todos los usuarios|Todos|Actor/i })
       .last();
-    if (await actorSelect.isVisible().catch(() => false)) {
-      const options = await actorSelect.locator('option').allTextContents();
-      const matched = options.find((opt) =>
-        new RegExp(opts.actor!, 'i').test(opt)
-      );
-      expect(matched, `Audit actor "${opts.actor}" not found`).toBeDefined();
-      await actorSelect.selectOption({ label: matched! });
-    } else {
-      const searchInput = page
-        .getByPlaceholder(/usuario|actor|buscar/i)
-        .first();
-      await expect(searchInput).toBeVisible({ timeout: 10_000 });
-      await searchInput.fill(opts.actor);
-    }
+    await expect(actorSelect).toBeVisible({ timeout: 10_000 });
+    const options = await actorSelect.locator('option').allTextContents();
+    const matched = options.find((opt) =>
+      new RegExp(opts.actor!, 'i').test(opt)
+    );
+    expect(matched, `Audit actor "${opts.actor}" not found`).toBeDefined();
+    await actorSelect.selectOption({ label: matched! });
   }
 }
 
@@ -396,7 +391,18 @@ export async function navigateCalendarToDate(
   await expect(dateInput).toBeVisible({ timeout: 10_000 });
   await dateInput.fill(yyyyMmDd);
   const [yyyy, mm, dd] = yyyyMmDd.split('-');
-  await expect(page.getByText(`${dd}/${mm}/${yyyy}`).first()).toBeVisible({
-    timeout: 10_000,
+  await expect(
+    page
+      .locator('p')
+      .filter({ hasText: /Viendo socios de:/i })
+      .filter({ hasText: `${dd}/${mm}/${yyyy}` })
+      .first()
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: /HISTORIAL DE SOCIOS \(\d+\)/i })
+  ).toBeVisible({
+    timeout: 15_000,
   });
 }

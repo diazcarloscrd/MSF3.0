@@ -116,9 +116,10 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
         : 0;
 
   // Estados de Horas (se inicializan al abrir edición, evitando set-state-in-effect)
+  const editingHoursKey = `${effectiveDate}::${currentMember?.id ?? ''}`;
   const [hoursVal, setHoursVal] = useState<string>(() => displayHours.toString());
   const [editingHoursForDate, setEditingHoursForDate] = useState<string | null>(null);
-  const isEditingHours = editingHoursForDate === effectiveDate;
+  const isEditingHours = editingHoursForDate === editingHoursKey;
   const [isSavingHours, setIsSavingHours] = useState<boolean>(false);
 
   // Estados de Captadores
@@ -234,7 +235,7 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
                 onClick={() => {
                   setControlError(null);
                   setHoursVal(displayHours.toString());
-                  setEditingHoursForDate(effectiveDate);
+                  setEditingHoursForDate(editingHoursKey);
                 }}
                 className="min-h-[44px] min-w-[44px] text-xs font-bold text-neutral-700 hover:text-[#D6001C] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F3EE]/80 hover:bg-neutral-100 border border-[#E2DBD0] transition-colors shrink-0 cursor-pointer"
               >

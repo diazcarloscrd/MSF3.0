@@ -165,34 +165,36 @@ test.describe('Tier 3 — Cross-Feature Combinations (T3-01..T3-15, 15 Cases)', 
         .filter({ hasText: /TOTAL PUNTOS/i })
         .filter({ hasText: /socio/i })
         .last();
+      const heroSocios = heroCard.locator('p').filter({ hasText: /socio/i }).first();
+      const heroPoints = heroCard.locator('div.items-baseline span').first();
 
       await switchTab(page, TAB_PATTERNS.DASHBOARD);
       await selectStatsPeriod(page, 'Día actual');
-      await expect(heroCard).toContainText(
+      await expect(heroSocios).toContainText(
         new RegExp(`\\b${beforeTodayCount}\\s*socio(?:s)?\\b`, 'i'),
         { timeout: 15_000 }
       );
-      await expect(heroCard).toContainText(esArPointsRegex(beforeTodayPoints));
+      await expect(heroPoints).toContainText(esArPointsRegex(beforeTodayPoints));
 
       await selectStatsPeriod(page, 'Rango personalizado', {
         start: yesterday,
         end: today,
       });
-      await expect(heroCard).toContainText(
+      await expect(heroSocios).toContainText(
         new RegExp(`\\b${expectedRangeCount}\\s*socio(?:s)?\\b`, 'i'),
         { timeout: 15_000 }
       );
-      await expect(heroCard).toContainText(
+      await expect(heroPoints).toContainText(
         esArPointsRegex(expectedRangePoints)
       );
 
       if (!isMondayBA(today)) {
         await selectStatsPeriod(page, 'Semana');
-        await expect(heroCard).toContainText(
+        await expect(heroSocios).toContainText(
           new RegExp(`\\b${expectedWeekCount}\\s*socio(?:s)?\\b`, 'i'),
           { timeout: 15_000 }
         );
-        await expect(heroCard).toContainText(
+        await expect(heroPoints).toContainText(
           esArPointsRegex(expectedWeekPoints)
         );
       }
@@ -438,30 +440,38 @@ test.describe('Tier 3 — Cross-Feature Combinations (T3-01..T3-15, 15 Cases)', 
         .fill('Msf3Stg!Syn#12Ab');
       await page.getByRole('button', { name: /Crear|Guardar/i }).first().click();
 
+      await expect(
+        page.getByText(/creado correctamente/i).first()
+      ).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(fullName).first()).toBeVisible({
         timeout: 15_000,
       });
 
       await switchTab(page, TAB_PATTERNS.SOCIOS);
       await expect(
-        page.getByText(new RegExp(`${fullName}.*\\(0\\)`, 'i')).first()
+        page
+          .getByRole('button', { name: new RegExp(`${fullName}\\s*\\(0\\)`, 'i') })
+          .first()
       ).toBeVisible({ timeout: 15_000 });
 
       await switchTab(page, TAB_PATTERNS.CIERRE);
       await expect(
-        page.getByText(new RegExp(fullName, 'i')).first()
+        page.getByRole('button', { name: new RegExp(fullName, 'i') }).first()
       ).toBeVisible({ timeout: 15_000 });
 
       await openTeamManagement(page);
       const row = page.locator('tr, div').filter({ hasText: uname }).last();
       await row.getByRole('button', { name: /Desactivar/i }).first().click();
+      await expect(page.getByText(/desactivado\./i).first()).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(row.getByText(/Inactivo/i).first()).toBeVisible({
         timeout: 15_000,
       });
 
       await switchTab(page, TAB_PATTERNS.SOCIOS);
       await expect(
-        page.getByText(new RegExp(`${fullName}\\s*\\(`, 'i'))
+        page.getByRole('button', { name: new RegExp(`${fullName}\\s*\\(`, 'i') })
       ).toHaveCount(0);
 
       await logout(page);

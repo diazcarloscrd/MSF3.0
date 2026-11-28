@@ -12,6 +12,7 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
     teamMembers,
     simulateSelectMember,
     isAdmin,
+    isSigningOut,
     signOut,
   } = useAuth();
 
@@ -116,12 +117,13 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
           {/* BOTÓN SALIR */}
           <button
             type="button"
+            disabled={isSigningOut}
             onClick={() => {
               onBeforeSignOut?.();
-              signOut();
+              void signOut();
             }}
             title={`Cerrar sesión (${currentMember?.display_name})`}
-            className="min-h-[44px] min-w-[44px] px-3 bg-neutral-900 hover:bg-black text-white text-xs font-black rounded-xl shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+            className="min-h-[44px] min-w-[44px] px-3 bg-neutral-900 hover:bg-black disabled:opacity-60 text-white text-xs font-black rounded-xl shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             <span>Salir</span>
