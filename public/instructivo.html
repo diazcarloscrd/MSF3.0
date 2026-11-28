@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manual e Instructivo Oficial - MSF Control de Jornada 3.0</title>
+  <title>Manual e Instructivo Oficial - MSF Control de Jornada 3.0 (v3.2)</title>
   <style>
     :root {
       --msf-red: #D6001C;
@@ -20,17 +20,21 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background-color: var(--msf-cream);
       color: var(--text-dark);
-      line-height: 1.5;
-      padding: 24px 16px;
+      line-height: 1.55;
+      padding: 16px 12px 32px;
     }
     .container {
-      max-width: 820px;
+      max-width: 840px;
       margin: 0 auto;
       background: #FFFFFF;
       border-radius: 20px;
       border: 1px solid var(--msf-border);
-      padding: 32px 28px;
+      padding: 24px 20px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    }
+    @media (min-width: 640px) {
+      body { padding: 28px 16px; }
+      .container { padding: 32px 30px; }
     }
     .top-bar {
       display: flex;
@@ -38,9 +42,9 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-      padding-bottom: 20px;
+      padding-bottom: 18px;
       border-bottom: 2px solid var(--msf-border);
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
     .brand {
       display: flex;
@@ -58,34 +62,56 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
     .brand h1 {
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 900;
       letter-spacing: -0.02em;
     }
     .brand p {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #666;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
     }
-    .print-btn {
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 12.5px;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-back {
+      background: #171515;
+      color: #fff;
+    }
+    .btn-back:hover {
+      background: #000;
+    }
+    .btn-print {
       background: var(--msf-red);
       color: #fff;
-      border: none;
-      padding: 10px 18px;
-      border-radius: 10px;
-      font-weight: 800;
-      font-size: 13px;
-      cursor: pointer;
     }
-    .print-btn:hover {
+    .btn-print:hover {
       background: #b80017;
     }
     h2 {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 900;
       text-transform: uppercase;
       color: var(--msf-red);
@@ -99,9 +125,9 @@
       border: 1px solid var(--msf-border);
       border-left: 4px solid var(--msf-red);
       border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 20px;
-      font-size: 14px;
+      padding: 15px 16px;
+      margin-bottom: 18px;
+      font-size: 13.5px;
     }
     .step-card {
       border: 1px solid var(--msf-border);
@@ -112,8 +138,8 @@
     }
     .step-title {
       font-weight: 900;
-      font-size: 15px;
-      margin-bottom: 6px;
+      font-size: 14.5px;
+      margin-bottom: 8px;
       color: #111;
     }
     .step-card ul, .step-card ol {
@@ -122,13 +148,13 @@
       color: #333;
     }
     .step-card li {
-      margin-bottom: 5px;
+      margin-bottom: 6px;
     }
     .grid-points {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
       gap: 10px;
-      margin-top: 10px;
+      margin-top: 12px;
     }
     .pt-badge {
       background: var(--msf-cream);
@@ -142,31 +168,49 @@
       color: var(--msf-red);
       font-size: 14px;
     }
+    .amount-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .chip {
+      background: #fff;
+      border: 1px solid var(--msf-border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .chip-red {
+      background: #FEF2F2;
+      border-color: #FECACA;
+      color: var(--msf-red);
+    }
+    code {
+      background: var(--msf-cream);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
     footer {
-      margin-top: 28px;
-      padding-top: 16px;
+      margin-top: 26px;
+      padding-top: 18px;
       border-top: 1px solid var(--msf-border);
       text-align: center;
       font-size: 12px;
       color: #777;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
     }
     @media print {
-      body {
-        background: #fff;
-        padding: 0;
-      }
-      .container {
-        box-shadow: none;
-        border: none;
-        padding: 0;
-        max-width: 100%;
-      }
-      .print-btn {
-        display: none;
-      }
-      .step-card {
-        break-inside: avoid;
-      }
+      body { background: #fff; padding: 0; }
+      .container { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+      .actions, .footer-actions { display: none; }
+      .step-card { break-inside: avoid; }
     }
   </style>
 </head>
@@ -177,48 +221,62 @@
         <div class="logo">MSF</div>
         <div>
           <h1>MANUAL DE USO – SISTEMA 3.0</h1>
-          <p>Médicos Sin Fronteras Argentina • Equipo F2F</p>
+          <p>Médicos Sin Fronteras Argentina • Equipo F2F (v3.2)</p>
         </div>
       </div>
-      <button class="print-btn" onclick="window.print()">🖨️ Guardar como PDF / Imprimir</button>
+      <div class="actions">
+        <a href="/" class="btn btn-back">← Volver a la Aplicación</a>
+        <button class="btn btn-print" onclick="window.print()">🖨️ Guardar PDF / Imprimir</button>
+      </div>
     </div>
 
     <div class="highlight-box">
-      <strong>¡Bienvenidos al Sistema MSF 3.0 (v3.1)!</strong> Diseñado para funcionar con comodidad en cualquier celular, tablet o computadora. Incluye inicio de sesión seguro, carga en fechas anteriores, movimiento de socios entre jornadas, protección offline en campo, control de asistencia en el cierre diario y exportación CSV compatible con Excel.
+      <strong>¡Bienvenidos a MSF Control de Jornada 3.0 (v3.2)!</strong> Pensada para usarse rápido y con una sola mano en la calle desde cualquier celular. Incorpora botones rápidos de aporte, medias horas, seguimiento en vivo de nuestra <strong>Meta Diaria de 0,25 P/H (individual y todo el equipo junto)</strong>, registro de bajas/inválidas con motivo y protección offline total.
     </div>
 
-    <h2>✨ Novedades Principales</h2>
+    <h2>✨ Reglas Clave y Novedades Operativas</h2>
     <div class="step-card">
       <ul>
-        <li><strong>Carga en Fechas Anteriores:</strong> Podés cargar socios en <code>Hoy</code>, <code>Ayer</code> o elegir <code>Otra fecha...</code> (siempre hasta hoy), con aviso automático si tus horas de esa fecha figuran en <code>0 h</code>.</li>
-        <li><strong>Mover Socios entre Fechas:</strong> Desde los listados podés mover socios propios de forma individual (<strong>Mover fecha</strong>) o en lote con <strong>Selección múltiple</strong>.</li>
-        <li><strong>Protección Offline en Campo:</strong> Mientras completás el formulario se guarda un borrador local automático. Si se corta internet al enviar, el socio queda en <strong>cola offline</strong> para reenviarlo sin duplicados al volver la señal.</li>
-        <li><strong>Asistencia y Cierre Oficial:</strong> En <em>Cierre WhatsApp</em> podés marcar quiénes trabajaron hoy, agregar observaciones y guardar el cierre oficial sin bloques vacíos de ausentes.</li>
-        <li><strong>Filtros Avanzados y Exportación CSV:</strong> Tanto <em>Estadísticas</em> como <em>Socios &amp; Calendario</em> y <em>Planilla Semanal</em> permiten descargar archivos CSV listos para Excel en español.</li>
+        <li><strong>Monto Mínimo y Sugeridos:</strong> El aporte mensual mínimo vigente es de <strong>$ 7.000</strong>. Tenés 3 botones rápidos de 1 toque (<strong>$ 12.000</strong>, <strong>$ 15.000</strong> y <strong>$ 18.000</strong>) o podés escribir cualquier otro importe libre igual o mayor a $ 7.000.</li>
+        <li><strong>Meta Diaria de 0,25 P/H (Individual y Grupal):</strong> En pantalla vas a ver tanto tu progreso personal hacia <code>0,25 P/H</code> como el progreso de <strong>todo el equipo junto</strong> para superar el promedio diario de <code>0,25 P/H</code>.</li>
+        <li><strong>Horas Exactas y Medias Horas:</strong> Si hacés turno normal tocás <strong>+4h</strong> directo sin abrir menús. Si debés horas o tenés horas a favor, podés elegir rápido <code>2h</code>, <code>2,5h</code>, <code>3h</code>, <code>3,5h</code>, <code>4,5h</code>, <code>5h</code>, <code>5,5h</code> o escribir el número y tocar <strong>Guardar</strong>.</li>
+        <li><strong>Bajas e Inválidas por Socio + Motivo:</strong> Podés marcar un socio puntual como <strong>Inválida</strong> o <strong>Baja</strong> indicando el motivo (ej. <em>Error en tarjeta</em>, <em>Error de tipeo</em>, <em>Baja del socio</em>). Ese socio queda registrado con su motivo, no infla el P/H del día y se carga automáticamente en <strong>Inválidas y Bajas</strong> de la Planilla Semanal (donde también podés seguir ajustando el número manualmente).</li>
+        <li><strong>Protección Anti-Errores y Offline:</strong> Aviso automático si cargás dos veces seguidas el mismo socio por distracción o si ponés un cero de más; y cola offline automática tanto para <strong>socios</strong> como para <strong>horas</strong> si te quedás sin señal en terreno.</li>
       </ul>
+      <div class="amount-chips">
+        <span class="chip chip-red">Mínimo vigente: $ 7.000</span>
+        <span class="chip">Sugerido 1: $ 12.000</span>
+        <span class="chip">Sugerido 2: $ 15.000</span>
+        <span class="chip">Sugerido 3: $ 18.000</span>
+        <span class="chip chip-red">Meta: ≥ 0,25 P/H</span>
+      </div>
     </div>
 
-    <h2>📱 Cómo usar cada pestaña paso a paso</h2>
+    <h2>📱 Cómo usar cada sección paso a paso</h2>
 
     <div class="step-card">
-      <div class="step-title">1. Inicio de Sesión (Al abrir la aplicación)</div>
+      <div class="step-title">1. Inicio de Sesión (y carga para un compañero que ya se fue)</div>
       <ol>
-        <li>Al entrar verás la pantalla de <strong>Inicio de Sesión</strong>.</li>
-        <li>Escribí tu <strong>usuario</strong> (la aplicación recuerda automáticamente el último usuario utilizado en ese dispositivo) y tu <strong>contraseña</strong>.</li>
-        <li>Presioná <strong>"Ingresar a la Jornada"</strong>.</li>
-        <li>Arriba a la derecha verás siempre tu nombre confirmando que tu sesión está activa.</li>
+        <li>Al abrir la app ingresás con tu <strong>usuario</strong> (el celular recuerda tu usuario automáticamente) y tu <strong>contraseña</strong>.</li>
+        <li><strong>¿Un compañero ya se retiró de la jornada y se olvidó de cargar sus socios?</strong> Cerrá tu sesión con <strong>Salir</strong>, tocá la <strong>×</strong> dentro del campo <em>Tu Usuario</em> para limpiar tu nombre en 1 toque, ingresá con el usuario de tu compañero y cargale sus socios para que sumen a su cuenta. Luego volvé a tu usuario.</li>
+        <li><em>Tip para usarla como App nativa:</em> En Android (Chrome) tocá el menú <code>⋮</code> → <strong>Instalar aplicación / Agregar a pantalla principal</strong>; en iPhone (Safari) tocá <strong>Compartir</strong> → <strong>Agregar a inicio</strong>.</li>
       </ol>
     </div>
 
     <div class="step-card">
-      <div class="step-title">2. Pestaña "Carga &amp; Horas" (Tu pantalla principal)</div>
+      <div class="step-title">2. Pestaña "Carga" (Horas, Meta 0,25 P/H y Registro de Socios)</div>
       <ul>
-        <li><strong>Declarar tus Horas:</strong> En el recuadro <em>"MIS HORAS DE HOY"</em>, tocá <strong>Editar</strong> y elegí cuántas horas trabajás hoy (<code>4h Jornada</code>, <code>3h</code>, <code>2h</code> o <code>0h Franco</code>).</li>
-        <li><strong>Captadores Presentes:</strong> En el segundo recuadro figura cuántos captadores salieron hoy a terreno. Podés ajustarlo tocando <strong>Modificar</strong>.</li>
-        <li><strong>Elegir Fecha de Captación:</strong> Por defecto está seleccionado <strong>Hoy</strong>. Si necesitás cargar un socio olvidado de otro día, elegí <strong>Ayer</strong> u <strong>Otra fecha...</strong>; verás un banner ámbar de confirmación y, si tenés <code>0 h</code> en esa fecha, un botón rápido para cargar tus horas.</li>
-        <li><strong>Registrar Nuevo Socio:</strong> Completá edad (<code>16..99</code>), monto mensual (<code>$</code>), elegí uno de los 4 medios de captación y tocá <strong>"Agregar Socio"</strong>.</li>
-        <li><strong>Cola Offline:</strong> Si falla la conexión al guardar, aparecerá un aviso con los socios pendientes de envío y el botón <strong>"Reintentar ahora"</strong> (también se sincronizan solos al recuperar señal).</li>
-        <li><strong>Editar, Mover o Eliminar:</strong> En la lista inferior podés corregir tus socios, moverlos de fecha de forma individual o usar <strong>Selección múltiple</strong> para mover varios juntos.</li>
+        <li><strong>Declarar tus Horas:</strong> Si vas a hacer tu turno habitual de 4 horas, tocá directo el botón verde <strong>+4h</strong> en <em>MIS HORAS DE HOY</em>. Si hiciste horas distintas o medias horas (por horas debidas o a favor, ej. <code>2,5h</code>, <code>3,5h</code>, <code>5,5h</code>) o tenés franco (<code>0h</code>), tocá <strong>Editar</strong>, elegí el botón correspondiente y confirmá con <strong>Guardar</strong>.</li>
+        <li><strong>Controlar la Meta Diaria (0,25 P/H):</strong> Debajo de las horas tenés dos barras en vivo: <strong>Tu ritmo</strong> personal y <strong>Equipo (Todos juntos)</strong>, indicando exactamente cuántos puntos faltan para alcanzar el promedio de <code>0,25 P/H</code>.</li>
+        <li><strong>Registrar Nuevo Socio:</strong>
+          <ol>
+            <li>Elegí la fecha: <strong>Hoy</strong> (por defecto), <strong>Ayer</strong> u <strong>Otra fecha</strong> si te quedó un socio pendiente de otro día.</li>
+            <li>Ingresá <strong>Edad</strong> (<code>16</code> a <code>99</code> años).</li>
+            <li>Tocá uno de los montos sugeridos (<strong>$ 12.000</strong>, <strong>$ 15.000</strong>, <strong>$ 18.000</strong>) o escribí cualquier monto mensual <strong>desde $ 7.000 en adelante</strong>.</li>
+            <li>Seleccioná el <strong>Medio de Captación</strong> y tocá <strong>"Agregar Socio"</strong>.</li>
+          </ol>
+        </li>
+        <li><strong>Filtrar y Gestionar Socios de Hoy:</strong> Abajo podés alternar entre <strong>Todos</strong> y <strong>Mis socios</strong>, <strong>Editar</strong> datos, <strong>Mover fecha</strong> (individual o con <strong>Selección múltiple</strong>), marcar <strong>Baja</strong> indicando el motivo, o <strong>Eliminar</strong> si fue un error de carga.</li>
       </ul>
       <div class="grid-points">
         <div class="pt-badge"><strong>1,0 punto</strong>Tarjeta de Crédito</div>
@@ -229,51 +287,55 @@
     </div>
 
     <div class="step-card">
-      <div class="step-title">3. Pestaña "Estadísticas" (Día, Semana, Mes o Rango)</div>
+      <div class="step-title">3. Cómo funcionan las Inválidas y Bajas con Motivo</div>
       <ul>
-        <li>Elegí el período a analizar (<strong>Día actual</strong>, <strong>Semana</strong>, <strong>Mes</strong> o <strong>Rango personalizado</strong>) y filtrá por <strong>Todo el equipo</strong> o por un captador específico.</li>
-        <li>Visualizá puntos totales, socios, dinero recaudado, P/H, $/H, desglose por medio de pago y rendimiento individual.</li>
-        <li>Podés descargar el reporte completo en Excel tocando <strong>"Exportar CSV"</strong>.</li>
+        <li>Si una tarjeta rebota, hubo un error o un socio pide la baja, buscá ese registro en <strong>Carga</strong> o en <strong>Socios &amp; Calendario</strong> y tocá el botón <strong>Baja</strong>.</li>
+        <li>Elegí si es <strong>Inválida (Rechazo/Error)</strong> o <strong>Baja del Socio</strong>, tocá uno de los motivos rápidos (<em>Error en tarjeta / rechazo</em>, <em>Error de tipeo</em>, <em>Baja / arrepentimiento</em>, <em>Datos inválidos</em>) o escribí el detalle y tocá <strong>Confirmar baja</strong>.</li>
+        <li>Si el problema se resuelve, podés volver a activarlo en cualquier momento tocando <strong>Reactivar</strong>.</li>
+        <li>En la <strong>Planilla Semanal</strong>, esas bajas marcadas se suman solas en <strong>INVÁLIDAS Y BAJAS</strong>, pero igual podés escribir o ajustar el número manualmente cuando llegan reportes semanales adicionales.</li>
       </ul>
     </div>
 
     <div class="step-card">
-      <div class="step-title">4. Pestaña "Socios &amp; Calendario" (Historial y Exportación)</div>
+      <div class="step-title">4. Pestaña "Estadísticas" y "Socios &amp; Calendario"</div>
       <ul>
-        <li>Elegí cualquier fecha en el calendario o tocá los accesos rápidos de <em>"Días con actividad"</em>.</li>
-        <li>Filtrá por captador desde el selector o usando la barra de chips (muestra a todo el equipo activo, incluso con <code>(0)</code> socios en esa fecha).</li>
-        <li>Podés editar, eliminar o <strong>Mover fecha</strong> (individual o por lote) tus registros, volver al día actual con <strong>"Hoy"</strong> o descargar la tabla con <strong>"Exportar CSV"</strong>.</li>
+        <li><strong>Estadísticas:</strong> Consultá resultados del <strong>Día actual</strong>, <strong>Semana</strong>, <strong>Mes</strong> o <strong>Rango personalizado</strong>, filtrá por captador, verificá quiénes superaron la meta (<code>Meta ✓</code>) y descargá en Excel con <strong>Exportar CSV</strong>.</li>
+        <li><strong>Socios &amp; Calendario:</strong> Navegá a cualquier jornada anterior, filtrá deslizando los botones de captadores, mové socios de fecha, marcá bajas puntuales o exportá el listado completo con estado y motivo a CSV.</li>
       </ul>
     </div>
 
     <div class="step-card">
       <div class="step-title">5. Pestaña "Cierre WhatsApp" (Asistencia y Reporte Oficial)</div>
       <ul>
-        <li>En <strong>"¿Quiénes trabajaron hoy?"</strong> marcá o desmarcá a los integrantes presentes (el sistema protege automáticamente a quienes ya tengan socios u horas cargadas ese día; podés usar <strong>Sincronizar</strong> para actualizarlos).</li>
-        <li>Agregá <strong>Observaciones de la jornada</strong> si hace falta y presioná <strong>"Guardar Cierre"</strong> para registrar el cierre oficial en la base de datos.</li>
-        <li>Si luego se agregan o mueven socios, verás un aviso indicando que el cierre quedó desactualizado para que vuelvas a actualizarlo antes de usar <strong>"Copiar Resumen"</strong> o <strong>"Compartir por WhatsApp"</strong>.</li>
+        <li>Verificá en <strong>"¿Quiénes trabajaron hoy?"</strong> que estén marcados los presentes (podés tocar <strong>Sincronizar captadores presentes</strong>).</li>
+        <li>Usá las etiquetas rápidas (<code>+ Turno Mañana</code>, <code>+ Turno Tarde</code>, <code>+ Lluvia / Clima</code>, <code>+ Zona:</code>) o escribí observaciones y tocá <strong>Guardar Cierre Oficial</strong> (o <strong>Actualizar Cierre Oficial</strong> si hubo cambios posteriores).</li>
+        <li>Tocá <strong>Copiar Resumen</strong> o <strong>Compartir por WhatsApp</strong> para enviarlo al grupo.</li>
       </ul>
     </div>
 
     <div class="step-card">
-      <div class="step-title">6. Pestaña "Planilla Semanal" (Control ISO y Equipo Completo)</div>
+      <div class="step-title">6. Pestaña "Planilla Semanal" (Vista Móvil en Tarjetas y Cierre ISO)</div>
       <ul>
-        <li>Seleccioná el <strong>Año</strong> (<code>2026</code>, <code>2027</code>...) y la <strong>Semana</strong> ISO correspondiente.</li>
-        <li>Cargá tus horas diarias o tus <strong>Inválidas y bajas</strong> y tocá <strong>Guardar Planilla</strong>.</li>
-        <li>La tabla <strong>EQUIPO COMPLETO</strong> combina datos <em>En vivo</em>, <em>Confirmada</em> y <em>Desactualizada — recalcular</em>, muestra los <strong>Totales del Equipo</strong> y permite copiar el resumen semanal por WhatsApp o descargarlo con <strong>"Exportar CSV"</strong>.</li>
+        <li>En celulares ves tarjetas súper cómodas para cada integrante y los <strong>Totales del Equipo</strong> sin recortes horizontales (y en computadora la tabla completa de 11 columnas).</li>
+        <li>Revisá tus horas día por día (Lunes a Domingo, incluyendo sábados rotativos y medias horas), verificá el campo <strong>INVÁLIDAS Y BAJAS</strong> (automático + editable manual) y tocá <strong>Guardar Planilla</strong>.</li>
+        <li>También podés copiar el resumen semanal para WhatsApp o descargarlo con <strong>Exportar CSV</strong>.</li>
       </ul>
     </div>
 
     <div class="step-card">
-      <div class="step-title">7. Administración: "Equipo" y "Auditoría" (Exclusivo Admin)</div>
+      <div class="step-title">7. Funciones Exclusivas de Administrador (Carlos Díaz)</div>
       <ul>
-        <li><strong>Equipo:</strong> Permite crear nuevos integrantes, editar nombre o rol, activar/desactivar cuentas (revocando acceso inmediato) y restablecer contraseñas.</li>
-        <li><strong>Auditoría:</strong> Muestra las últimas 100 acciones registradas en la base de datos (altas, ediciones, movimientos de fecha <code>MOVE_DATE</code>, eliminaciones, horas, cierres y cambios de equipo), filtrables por tipo de acción y usuario.</li>
+        <li><strong>Selector rápido en el encabezado:</strong> Permite cambiar de captador activo en 1 toque para cargarle socios u horas a cualquier integrante sin cerrar sesión.</li>
+        <li><strong>Reasignar socio mal cargado:</strong> Al tocar <strong>Editar</strong> sobre cualquier socio, aparece el selector <em>"Captador asignado (Reasignar)"</em> para pasarlo al compañero correcto sin borrarlo.</li>
+        <li><strong>Equipo y Auditoría:</strong> Gestión de altas, claves y activación con vista limpia del <strong>Equipo MSF</strong>, confirmación masiva de la Planilla Semanal y bitácora completa de los últimos 100 movimientos.</li>
       </ul>
     </div>
 
     <footer>
-      Médicos Sin Fronteras Argentina • Sistema Interno de Captación F2F Versión 3.0 (v3.1)
+      <div class="footer-actions">
+        <a href="/" class="btn btn-back">← Volver a la Aplicación</a>
+      </div>
+      <div>Médicos Sin Fronteras Argentina • Sistema Interno de Captación F2F Versión 3.0 (v3.2)</div>
     </footer>
   </div>
 </body>

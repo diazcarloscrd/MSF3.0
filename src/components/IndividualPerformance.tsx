@@ -7,7 +7,7 @@ import {
   formatPesos,
   formatPoints,
 } from '../lib/stats';
-import { StatsRangeResponse } from '../types/database';
+import { DAILY_TARGET_PPH, StatsRangeResponse } from '../types/database';
 import { Check, Edit3, X } from 'lucide-react';
 
 interface IndividualPerformanceProps {
@@ -38,18 +38,18 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
 
   return (
     <div className="bg-white rounded-2xl border border-[#E2DBD0] p-4 sm:p-5 shadow-2xs mb-6 w-full min-w-0">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
         <div>
           <h3 className="text-xs font-black text-neutral-900 uppercase tracking-wider">
             RENDIMIENTO INDIVIDUAL DEL EQUIPO
           </h3>
           <p className="text-[11px] text-neutral-500 font-medium">
-            Horas, socios, edad promedio, puntos acumulados y productividad de la jornada
+            Horas, socios, edad promedio, puntos y objetivo diario ({formatNumber(DAILY_TARGET_PPH)} P/H)
           </p>
         </div>
       </div>
 
-      {/* VISTA EN TARJETAS COMPACTAS PARA MÓVILES */}
+      {/* VISTA EN TARJETAS COMPACTAS PARA MÓVILES (SIN RECORTE EN 360px NI 390px) */}
       <div className="grid grid-cols-1 gap-2.5 md:hidden">
         {stats.team_performance.map((m) => {
           const memberKey = m.member_id || m.name;
@@ -67,22 +67,29 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
               s.team_member_name?.toLowerCase() === m.name.toLowerCase()
           );
           const canEditHours = isAdmin || isMe;
+          const hitDailyGoal =
+            m.points_per_hour !== null && m.points_per_hour + 0.0001 >= DAILY_TARGET_PPH;
 
           return (
             <div
               key={memberKey}
-              className={`p-3 rounded-xl border transition-all ${
+              className={`p-3 rounded-xl border transition-colors ${
                 isMe
                   ? 'border-[#D6001C]/40 bg-red-50/30'
                   : 'border-[#E2DBD0] bg-[#F7F3EE]/50'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-[#E2DBD0]/60 flex-wrap">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-black text-neutral-900">{m.name}</span>
                   {isMe && (
                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-[#D6001C] text-white">
                       TÚ
+                    </span>
+                  )}
+                  {hitDailyGoal && (
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Meta ✓
                     </span>
                   )}
                 </div>
@@ -123,7 +130,7 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
                   ) : (
                     <div className="flex items-center gap-2">
                       <span
-                        className={`text-[11px] font-black px-2 py-1 rounded-md ${
+                        className={`text-[11px] font-black px-2 py-1 rounded-md whitespace-nowrap ${
                           m.hours === 0
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-white text-neutral-800 border border-[#E2DBD0]'
@@ -145,38 +152,42 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
                     </div>
                   )}
 
-                  <span className="text-xs font-black text-[#D6001C] bg-red-50 border border-red-200 px-2 py-1 rounded-md">
+                  <span className="text-xs font-black text-[#D6001C] bg-red-50 border border-red-200 px-2 py-1 rounded-md whitespace-nowrap">
                     {formatPoints(m.points)}
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
-                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60">
-                  <span className="text-[9px] text-neutral-400 font-bold block uppercase">
+                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60 min-w-0">
+                  <span className="text-[9px] text-neutral-400 font-bold block uppercase truncate">
                     Socios
                   </span>
                   <strong className="font-black text-neutral-900">{m.partners_count}</strong>
                 </div>
-                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60">
-                  <span className="text-[9px] text-neutral-400 font-bold block uppercase">
-                    Pts/Hora
+                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60 min-w-0">
+                  <span className="text-[9px] text-neutral-400 font-bold block uppercase truncate">
+                    Pts/h
                   </span>
-                  <strong className="font-black text-[#D6001C]">
+                  <strong
+                    className={`font-black ${
+                      hitDailyGoal ? 'text-emerald-700' : 'text-[#D6001C]'
+                    }`}
+                  >
                     {formatNumber(m.points_per_hour)}
                   </strong>
                 </div>
-                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60">
-                  <span className="text-[9px] text-neutral-400 font-bold block uppercase">
-                    Edad Prom
+                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60 min-w-0">
+                  <span className="text-[9px] text-neutral-400 font-bold block uppercase truncate">
+                    Edad
                   </span>
                   <strong className="font-bold text-neutral-700">
                     {m.average_age !== null ? `${formatNumber(m.average_age, 1)} a` : 'N/D'}
                   </strong>
                 </div>
-                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60">
-                  <span className="text-[9px] text-neutral-400 font-bold block uppercase">
-                    Recaudado
+                <div className="bg-white p-1.5 rounded-lg border border-[#E2DBD0]/60 min-w-0">
+                  <span className="text-[9px] text-neutral-400 font-bold block uppercase truncate">
+                    Dinero
                   </span>
                   <strong className="font-bold text-neutral-800 truncate block">
                     {formatPesos(m.amount)}
@@ -184,11 +195,12 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
                 </div>
               </div>
 
-              <div className="mt-1.5 flex items-center justify-between text-[10px] text-neutral-500 px-0.5">
+              <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-neutral-500 px-0.5 flex-wrap">
                 <span>
                   CC: <strong>{m.credit_card_count}</strong> • DB:{' '}
                   <strong>{m.debit_card_count}</strong> • CBU: <strong>{m.bank_cbu_count}</strong>{' '}
                   • PRE: <strong>{m.prepaid_wallet_count}</strong>
+                  {m.bajas_count ? ` • Bajas: ${m.bajas_count}` : ''}
                 </span>
                 <span>
                   Soc/h: <strong>{formatNumber(m.partners_per_hour)}</strong>
@@ -232,6 +244,8 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
                   s.team_member_name?.toLowerCase() === m.name.toLowerCase()
               );
               const canEditHours = isAdmin || isMe;
+              const hitDailyGoal =
+                m.points_per_hour !== null && m.points_per_hour + 0.0001 >= DAILY_TARGET_PPH;
 
               return (
                 <tr
@@ -241,17 +255,23 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
                   }`}
                 >
                   <td className="py-3 px-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-black text-neutral-900">{m.name}</span>
                       {isMe && (
                         <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-[#D6001C] text-white">
                           TÚ
                         </span>
                       )}
+                      {hitDailyGoal && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          Meta ✓
+                        </span>
+                      )}
                     </div>
                     <div className="text-[10px] text-neutral-400 mt-0.5">
                       CC:{m.credit_card_count} • DB:{m.debit_card_count} • CBU:{m.bank_cbu_count} •
                       PRE:{m.prepaid_wallet_count}
+                      {m.bajas_count ? ` • Bajas:${m.bajas_count}` : ''}
                     </div>
                   </td>
 
@@ -333,7 +353,11 @@ export const IndividualPerformance: React.FC<IndividualPerformanceProps> = () =>
                     {formatNumber(m.partners_per_hour)}
                   </td>
 
-                  <td className="py-3 px-2 text-center font-black text-neutral-900">
+                  <td
+                    className={`py-3 px-2 text-center font-black ${
+                      hitDailyGoal ? 'text-emerald-700' : 'text-neutral-900'
+                    }`}
+                  >
                     {formatNumber(m.points_per_hour)}
                   </td>
 

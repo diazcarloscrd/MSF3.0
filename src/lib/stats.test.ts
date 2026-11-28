@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildCsvContent,
+  calculateGoalProgress,
   calculateHybridWeeklyData,
   calculateLiveDayStats,
   enrichRangeStats,
@@ -373,5 +374,97 @@ describe('MSF 3.0 - Motor Estadístico, Formato es-AR, Híbrido Semanal y CSV', 
     });
     expect(rangeCsv.startsWith('\uFEFF')).toBe(true);
     expect(rangeCsv).toContain('TOTAL PERÍODO');
+  });
+
+  it('v3.2: calcula meta diaria 0,25 P/H personal y grupal, y descuenta bajas/inválidas en día y semana', () => {
+    const personalPending = calculateGoalProgress(0.7, 4, 0.25);
+    expect(personalPending.targetPoints).toBe(1);
+    expect(personalPending.currentPph).toBe(0.18);
+    expect(personalPending.missingPoints).toBe(0.3);
+    expect(personalPending.isMet).toBe(false);
+
+    const teamMet = calculateGoalProgress(6.4, 24, 0.25);
+    expect(teamMet.targetPoints).toBe(6);
+    expect(teamMet.currentPph).toBe(0.27);
+    expect(teamMet.missingPoints).toBe(0);
+    expect(teamMet.isMet).toBe(true);
+
+    const partnersWithBaja: Partner[] = [
+      {
+        id: 'p-ok',
+        operational_date: '2026-11-28',
+        team_member_id: '1',
+        created_by: '1',
+        created_by_name: 'Ariel',
+        sequence_number: 1,
+        payment_type: 'credit_card',
+        points: 1.0,
+        age: 35,
+        contribution_amount: 15000,
+        contribution_frequency: 'monthly',
+        captured_at: '2026-11-28T15:00:00.000Z',
+        status: 'active',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'p-inv',
+        operational_date: '2026-11-28',
+        team_member_id: '1',
+        created_by: '1',
+        created_by_name: 'Ariel',
+        sequence_number: 2,
+        payment_type: 'debit_card',
+        points: 0.7,
+        age: 29,
+        contribution_amount: 12000,
+        contribution_frequency: 'monthly',
+        captured_at: '2026-11-28T16:00:00.000Z',
+        status: 'invalid',
+        status_reason: 'Error en tarjeta / rechazo',
+        created_at: '',
+        updated_at: '',
+      },
+    ];
+
+    const shifts: ShiftAssignment[] = [
+      {
+        id: 's1',
+        operational_date: '2026-11-28',
+        team_member_id: '1',
+        hours_worked: 4,
+        is_present: true,
+        declared_at: '',
+        created_at: '',
+        updated_at: '',
+      },
+    ];
+
+    const dayStats = calculateLiveDayStats(1, partnersWithBaja, shifts, mockTeamMembers, '2026-11-28');
+    expect(dayStats.total_partners).toBe(1);
+    expect(dayStats.total_points).toBe(1.0);
+    expect(dayStats.total_amount).toBe(15000);
+    expect(dayStats.bajas_count).toBe(1);
+    expect(dayStats.bajas_points).toBe(0.7);
+    expect(dayStats.averages.points_per_hour).toBe(0.25);
+
+    const hybrid = calculateHybridWeeklyData({
+      year: 2026,
+      weekNumber: 48,
+      members: mockTeamMembers,
+      weekSocios: partnersWithBaja,
+      weekHours: [{ operational_date: '2026-11-28', user_id: '1', hours_worked: 4 }],
+      savedReports: [],
+    });
+    const arielWeek = hybrid.rows.find((r) => r.member_id === '1')!;
+    expect(arielWeek.points_earned).toBe(1.7);
+    expect(arielWeek.invalid_and_cancellations).toBe(0.7);
+    expect(arielWeek.final_points).toBe(1.0);
+    expect(arielWeek.final_partners).toBe(1);
+    expect(arielWeek.total_amount).toBe(15000);
+    expect(arielWeek.points_per_hour).toBe(0.25);
+
+    const csvWithStatus = exportPartnersToCsv(partnersWithBaja);
+    expect(csvWithStatus).toContain('Inválida;Error en tarjeta / rechazo');
   });
 });

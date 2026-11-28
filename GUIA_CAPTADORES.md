@@ -1,103 +1,50 @@
-# Manual Oficial e Instructivo de Uso – MSF Control de Jornada 3.0
+# Manual Oficial e Instructivo de Uso – MSF Control de Jornada 3.0 (v3.2)
 
-¡Bienvenidos a la **Versión 3.0** de la aplicación de Control de Jornada de **Médicos Sin Fronteras Argentina (Equipo F2F)**!
-Esta nueva versión fue rediseñada desde cero para ser **100% adaptable a cualquier celular (iPhone, Samsung, Motorola, Xiaomi), tablet o computadora**, rápida bajo el sol y a prueba de errores de carga.
-
----
-
-## 🚀 ¿Qué hay de nuevo en la Versión 3.0?
-
-1. **Pantalla de Inicio de Sesión Obligatoria (Anti-olvidos):**
-   - Ahora, si no estás conectado con tu usuario, el sistema **no te dejará entrar al formulario** sino que te llevará directo a la pantalla de **Inicio de Sesión**.
-   - ¡Nunca más te pasará de cargar socios sin darte cuenta de que no habías iniciado sesión!
-2. **Carga de Horas Individuales ("Mis Horas de Hoy"):**
-   - Todos los días arrancan en **0 horas**. Cada captador declara sus horas trabajadas del día (con botones rápidos de `4h`, `3h`, `2h` o `0h Franco`).
-   - Si cargás un socio y te olvidaste de poner tus horas, el sistema te mostrará un **aviso amarillo** para que las anotes.
-3. **4 Medios de Captación con Puntaje Automático:**
-   - Además de Crédito, Débito y CBU, ahora está integrado **Prepaga / Billetera Virtual (0,4 pts)**.
-4. **Corrección y Eliminación de tus Propios Socios:**
-   - Si te equivocaste en la edad, el monto o el medio de pago de un socio que acabás de subir, podés tocar el ícono del **lápiz (Editar)** o el **cesto (Eliminar)** en tu propio registro sin tener que pedirle a otro que lo arregle.
-5. **Calendario Histórico y Planilla Semanal Automática:**
-   - Ahora podés consultar socios de días anteriores y tenés tu **Planilla Semanal Individual** (desde la Semana 46) que calcula tu **P/H (Puntos por Hora)** y tu **Promedio de aporte ($)** automáticamente.
+¡Bienvenidos a la **Versión 3.2** de la aplicación de Control de Jornada de **Médicos Sin Fronteras Argentina (Equipo F2F)**!
+Diseñada para usarse rápido, bajo el sol y con una sola mano desde cualquier celular, tablet o computadora.
 
 ---
 
-## 📱 Paso a Paso: Cómo usar la aplicación todos los días
+## ✨ Reglas Operativas y Novedades v3.2
 
-### PASO 1: Iniciar Sesión al comenzar el turno
-1. Al abrir el link de la aplicación desde tu celular, verás la pantalla de **Inicio de Sesión**.
-2. Podés tocar directamente el botón con **tu nombre** abajo (ej. *Ariel, Lucía, Emilce, Selena, Brenda, Rosario, Nicolás*) para que se escriba solo tu usuario, o escribirlo a mano.
-3. Ingresá tu contraseña asignada y tocá **"Ingresar a la Jornada"**.
-4. Arriba a la derecha verás siempre un recuadro con un tilde verde y **tu nombre**, confirmando que estás conectado.
-
----
-
-### PASO 2: Cargar tus Horas del Día ("Carga & Horas")
-Apenas ingresás, estás en la primera pestaña llamada **Carga & Horas**. Arriba de todo verás dos tarjetas:
-- **Tarjeta 1 – MIS HORAS DE HOY:**
-  1. Tocá el botón **"Editar"**.
-  2. Elegí uno de los botones rápidos:
-     - **4h (Jornada):** Para un turno completo normal.
-     - **3h / 2h:** Si trabajaste menos horas.
-     - **0h (Franco):** Si tenés franco rotativo o no trabajaste ese día.
-     - También podés escribir con números (ej. `2.5` o `3.5`) y tocar **Guardar**.
-- **Tarjeta 2 – CAPTADORES PRESENTES:**
-  - Muestra cuántos integrantes del equipo salieron a terreno hoy. Cualquier miembro del equipo o el líder puede tocar **"Modificar"** para ajustarlo (por ejemplo, si hoy son 6 o 7 presentes, o 2 un sábado).
+1. **Monto Mínimo Vigente (`$ 7.000`) y Botones Sugeridos:**
+   - El importe mensual mínimo permitido es **`$ 7.000`**.
+   - Contás con 3 botones rápidos de 1 toque (**`$ 12.000`**, **`$ 15.000`** y **`$ 18.000`**) y podés ingresar libremente cualquier otro monto `>= $ 7.000`.
+2. **Meta Diaria `0,25 P/H` (Personal y Todo el Equipo Junto):**
+   - Barras de progreso en vivo para superar el **`0,25 P/H` individual** y para que **todo el equipo junto** supere el promedio grupal de **`0,25 P/H`**.
+3. **Horas Exactas y Medias Horas:**
+   - Botón directo **`+4h`** en 1 toque cuando arrancás en `0 h`, y botones rápidos de `2h`, `2,5h`, `3h`, `3,5h`, `4h`, `4,5h`, `5h`, `5,5h` y `0h (Franco)` al editar horas cuando debés o tenés horas a favor.
+4. **Inválidas y Bajas por Socio con Motivo:**
+   - Podés marcar un socio puntual como **Inválida** o **Baja** eligiendo el motivo (*Error en tarjeta / rechazo*, *Error de tipeo*, *Baja / arrepentimiento*, *Datos inválidos* o texto libre).
+   - Se descuenta del P/H neto diario y se pre-carga automáticamente en **INVÁLIDAS Y BAJAS** de la **Planilla Semanal** (manteniendo también la edición manual).
+5. **Protección Offline Completa (Socios y Horas) + Escudo Anti-Duplicados:**
+   - Aviso preventivo si intentás cargar el mismo socio dos veces en menos de 3 minutos o si escribís un monto con ceros de más.
+   - Si se corta la señal en calle, tanto los socios como tus horas quedan en cola local para sincronizarse solos al recuperar conexión.
 
 ---
 
-### PASO 3: Registrar cada Socio Nuevo
-En el cuadro **"REGISTRAR NUEVO SOCIO"** (justo debajo de las horas):
-1. **EDAD (AÑOS):** Escribí la edad del socio (entre 16 y 99 años).
-2. **MONTO MENSUAL ($):** Escribí el importe mensual sin signos ni puntos (ej: `15000`).
-3. **MEDIO DE CAPTACIÓN:** Tocá uno de los 4 botones:
-   - **Tarjeta de Crédito** → Suma **1,0 punto**.
-   - **Tarjeta de Débito** → Suma **0,7 puntos**.
-   - **CBU Bancario** → Suma **0,6 puntos**.
-   - **Prepaga / Billetera** (MercadoPago, Ualá, NaranjaX, etc.) → Suma **0,4 puntos**.
-4. Tocá el botón rojo **"Agregar Socio"**.
-5. ¡Listo! Verás un cartel verde de confirmación y tu socio aparecerá inmediatamente abajo en **"SOCIOS CARGADOS HOY"**.
+## 📱 Paso a Paso Diario
 
-> **¿Te equivocaste al cargar un dato?**
-> Abajo del formulario, en la lista **"SOCIOS CARGADOS HOY"**, buscá el socio que cargaste y tocá el **lápiz** para corregir edad, monto o tarjeta, o el **tachito de basura** para borrarlo.
+### 1. Inicio de Sesión (y carga para un compañero que ya se retiró)
+- Ingresá con tu usuario (recordado automáticamente en tu celular) y tu contraseña.
+- Si necesitás cargarle socios a un compañero que ya se retiró de la jornada y se olvidó, tocá **Salir**, presioná la **`×`** en el campo *Tu Usuario* para limpiarlo en 1 toque, entrá con su cuenta, cargá sus socios y luego regresá a tu usuario.
 
----
+### 2. Pestaña "Carga": Horas, Meta `0,25 P/H` y Socios
+- **Mis Horas de Hoy:** Tocá **`+4h`** para jornada completa normal, o **Editar** para elegir horas exactas o medias horas y confirmar con **Guardar**.
+- **Registrar Nuevo Socio:** Elegí fecha (`Hoy`, `Ayer` u `Otra fecha`), edad (`16..99`), monto (`>= $ 7.000` o chips `$ 12.000` / `$ 15.000` / `$ 18.000`) y uno de los 4 medios:
+  - **Tarjeta de Crédito** → `1,0 pt`
+  - **Tarjeta de Débito** → `0,7 pts`
+  - **CBU Bancario** → `0,6 pts`
+  - **Prepaga / Billetera** → `0,4 pts`
+- **Listado inferior:** Filtrá entre **Todos** y **Mis socios**, editá, mové de fecha, marcá **Baja** con motivo o eliminá registros propios.
 
-### PASO 4: Ver Estadísticas del Equipo y Personales ("Estadísticas")
-Tocando la segunda pestaña **Estadísticas** arriba:
-- **Tarjeta Roja Principal:** Muestra el total de puntos de la jornada, total de socios, dinero recaudado y los puntos por hora del equipo.
-- **Promedios y Edad:** Muestra la edad promedio de los socios del día, socios por hora, puntos por hora y dinero por hora.
-- **Rendimiento Individual del Equipo:**
-  - En celulares se ve como **tarjetas individuales súper prolijas** para cada captador (con tus socios, tus puntos/hora, tu edad promedio y el desglose por tarjeta).
-  - Si te olvidaste de cambiar tus horas, también podés tocar el lápiz al lado de tus horas desde acá.
+### 3. Estadísticas, Socios & Calendario, Cierre WhatsApp y Planilla Semanal
+- **Estadísticas:** Filtrá por día, semana, mes o rango personalizado, verificá el cumplimiento de la meta (`Meta ✓`) y exportá a Excel (`CSV`).
+- **Socios & Calendario:** Revisá cualquier fecha pasada, filtrá por captador, mové socios o exportá el detalle incluyendo estado y motivo de baja.
+- **Cierre WhatsApp:** Marcá quiénes trabajaron hoy, usá etiquetas rápidas de observaciones (`Turno Mañana`, `Turno Tarde`, `Lluvia / Clima`, `Zona:`), tocá **Guardar Cierre Oficial** y compartí el resumen al grupo.
+- **Planilla Semanal:** Tarjetas móviles claras para cada integrante + totales del equipo, horas día por día y cálculo automático de **Puntos Finales**, **P/H** y **Promedio ($/socio)**.
 
----
-
-### PASO 5: Consultar Días Anteriores ("Socios & Calendario")
-Tocando la tercera pestaña **Socios & Calendario**:
-- Podés tocar el selector de fecha o los botones rápidos de **"Días con socios"** para revisar qué socios se hicieron ayer o cualquier día anterior.
-- Podés filtrar por captador para ver únicamente los socios de una persona en particular.
-- Para regresar al día actual, simplemente tocá el botón negro **"Hoy"**.
-
----
-
-### PASO 6: Enviar el Reporte al Grupo ("Cierre WhatsApp")
-Al terminar la jornada, entrá a la cuarta pestaña **Cierre WhatsApp**:
-- Verás el resumen oficial completo ya redactado con los totales, medios de pago, promedios generales y el rendimiento individual de cada compañero.
-- Tocá **"Copiar Resumen"** para pegarlo en WhatsApp, o tocá el botón verde **"Compartir por WhatsApp"** para enviarlo directo al grupo del equipo.
-
----
-
-### PASO 7: Controlar tu Semana ("Planilla Semanal")
-En la quinta pestaña **Planilla Semanal**:
-- **Registro Diario (Lunes a Domingo):** Suma automáticamente los socios, puntos y plata que hiciste cada día de la semana seleccionada, junto con las horas que declaraste.
-- **Cierre de Semana:** Si tuviste alguna baja o tarjeta inválida en la semana, podés anotarla en **"INVÁLIDAS Y BAJAS"** y el sistema descontará esos puntos automáticamente para darte tus **PUNTOS FINALES**, tu **P/H real** y tu **Promedio de plata por socio**.
-- Al terminar de revisar, tocá **"Guardar Planilla"** para dejar asentado tu cierre semanal.
-
----
-
-## 🔐 Funciones Exclusivas del Administrador (Carlos Díaz)
-Cuando **Carlos** inicia sesión con su cuenta de Administrador:
-1. Aparece en el encabezado superior un **selector rápido con un escudo rojo** que le permite cambiar de captador en 1 clic por si necesita cargarle un socio u horas a un compañero.
-2. Puede editar o eliminar registros de cualquier captador en caso de error.
-3. En la **Planilla Semanal**, puede alternar entre todos los miembros del equipo para auditar sus números semanales.
+### 4. Funciones Exclusivas de Administrador
+- Selector rápido en el encabezado para operar en nombre de cualquier captador.
+- **Reasignación de captador** dentro de `Editar socio` sin necesidad de borrar y volver a crear el registro.
+- Confirmación semanal de todo el equipo, gestión de cuentas filtrada (`Equipo MSF`) y bitácora de **Auditoría**.

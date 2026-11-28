@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  OFFLINE_HOURS_QUEUE_KEY,
   OFFLINE_QUEUE_KEY,
   PARTNER_DRAFT_KEY,
+  clearOfflineHoursQueue,
   clearOfflineQueue,
   clearPartnerDraft,
+  enqueueOfflineHours,
   enqueueOfflinePartner,
+  flushOfflineHoursQueue,
   flushOfflineQueue,
   generateClientRequestId,
+  getOfflineHoursQueue,
   getOfflineQueue,
   isNetworkError,
   loadPartnerDraft,
@@ -261,5 +266,40 @@ describe('offlineQueue - Borradores locales, UUID v4, clasificación de errores 
 
     expect(flushed).toBe(true);
     expect(getOfflineQueue('user-a')).toHaveLength(0);
+  });
+
+  it('v3.2: encola horas offline por usuario+fecha sin duplicar y sincroniza con flushOfflineHoursQueue', async () => {
+    enqueueOfflineHours({
+      userId: 'user-a',
+      userName: 'Ariel',
+      targetDate: '2026-11-28',
+      hours: 3.5,
+    });
+    // Actualizar horas para la misma fecha pisa el valor anterior sin duplicar entradas
+    enqueueOfflineHours({
+      userId: 'user-a',
+      userName: 'Ariel',
+      targetDate: '2026-11-28',
+      hours: 5.5,
+    });
+    enqueueOfflineHours({
+      userId: 'user-b',
+      userName: 'Lucia',
+      targetDate: '2026-11-28',
+      hours: 4,
+    });
+
+    expect(getOfflineHoursQueue('user-a')).toHaveLength(1);
+    expect(getOfflineHoursQueue('user-a')[0].hours).toBe(5.5);
+    expect(getOfflineHoursQueue('user-b')).toHaveLength(1);
+
+    const res = await flushOfflineHoursQueue(async () => ({ ok: true }), 'user-a');
+    expect(res.sent).toBe(1);
+    expect(res.failed).toBe(0);
+    expect(getOfflineHoursQueue('user-a')).toHaveLength(0);
+    expect(getOfflineHoursQueue('user-b')).toHaveLength(1);
+
+    clearOfflineHoursQueue();
+    expect(window.localStorage.getItem(OFFLINE_HOURS_QUEUE_KEY)).toBeNull();
   });
 });

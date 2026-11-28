@@ -1,4 +1,4 @@
-# Estructura de Base de Datos — MSF Control de Jornada 3.0 (v3.1)
+# Estructura de Base de Datos — MSF Control de Jornada 3.0 (v3.2)
 
 Todas las tablas, funciones, triggers, RPCs y políticas RLS están definidas en PostgreSQL 17 (Supabase) y versionadas de forma aditiva en `supabase/migrations/`:
 
@@ -12,6 +12,7 @@ Todas las tablas, funciones, triggers, RPCs y políticas RLS están definidas en
 - `20261106121047_add_captor_daily_individual_hours.sql`
 - `20261107153100_msf3_audit_hardening_and_weekly_reports.sql`
 - `20261124224800_msf3_v31_moves_attendance_audit.sql`
+- `20261128150000_msf3_v32_socio_status_and_reassign.sql`
 
 - **Zona horaria operativa oficial:** `America/Argentina/Buenos_Aires` (UTC-3).
 - **Entornos Supabase:** Staging `msf3-staging` (`tfggfeaszonentggtnfy`, `sa-east-1`) y Producción `msfc` (`brvwhnyjemxqsnuwqwwt`, `sa-east-1`).
@@ -44,7 +45,11 @@ Registros de socios captados por fecha operativa (`operational_date`).
 - `updated_at` (`timestamptz` NOT NULL)
 - `updated_by` (`uuid` FK `public.profiles(user_id)`)
 - `client_request_id` (`uuid` UNIQUE NULL — clave de idempotencia v3.1 para reintentos de cola offline)
-- **Índices relevantes:** `socios_operational_date_created_by_idx (operational_date, created_by)` y constraint único `socios_client_request_id_key`.
+- `status` (`text` NOT NULL DEFAULT `'active'`, `CHECK (status IN ('active', 'invalid', 'cancelled'))` — estado del socio en v3.2)
+- `status_reason` (`text` NULL — motivo opcional de inválida/baja en v3.2)
+- `status_updated_at` (`timestamptz` NULL)
+- `status_updated_by` (`uuid` NULL FK `public.profiles(user_id)`)
+- **Índices relevantes:** `socios_operational_date_created_by_idx (operational_date, created_by)`, `socios_operational_date_status_idx (operational_date, status)`, `socios_status_updated_by_idx (status_updated_by)` y constraint único `socios_client_request_id_key`.
 - **Realtime:** habilitado en `supabase_realtime`.
 
 ### 3. `public.captor_daily_hours`

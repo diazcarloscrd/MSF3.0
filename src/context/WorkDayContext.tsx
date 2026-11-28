@@ -7,6 +7,7 @@ import {
   MovePartnersResult,
   Partner,
   ShiftAssignment,
+  SocioStatus,
   StatsRangeResponse,
   WeeklyMemberReport,
   WorkDay,
@@ -24,13 +25,18 @@ import {
   isValidPastOrTodayDate,
 } from '../lib/dateUtils';
 import {
+  QueuedHoursSubmission,
   QueuedPartnerSubmission,
+  enqueueOfflineHours,
   enqueueOfflinePartner,
+  flushOfflineHoursQueue,
   flushOfflineQueue,
   generateClientRequestId,
+  getOfflineHoursQueue,
   getOfflineQueue,
   isNetworkError,
   registerOnlineQueueFlush,
+  removeOfflinePartner,
 } from '../lib/offlineQueue';
 import { useAuth } from './AuthContext';
 
@@ -64,6 +70,9 @@ function mapPaymentTypeToDb(paymentType: string): {
 }
 
 function mapDbSocioToPartner(s: any, sequenceNumber = 1): Partner {
+  const rawStatus = s.status;
+  const status: SocioStatus =
+    rawStatus === 'invalid' || rawStatus === 'cancelled' ? rawStatus : 'active';
   return {
     id: s.id,
     operational_date: s.operational_date,
@@ -80,6 +89,10 @@ function mapDbSocioToPartner(s: any, sequenceNumber = 1): Partner {
     amount: Number(s.amount || 0),
     contribution_frequency: 'monthly',
     captured_at: s.created_at,
+    status,
+    status_reason: s.status_reason ?? null,
+    status_updated_at: s.status_updated_at ?? null,
+    status_updated_by: s.status_updated_by ?? null,
     client_request_id: s.client_request_id ?? null,
     updated_by: s.updated_by ?? null,
     created_at: s.created_at,
@@ -172,8 +185,13 @@ interface WorkDayContextType {
   isConnected: boolean;
   myHours: number;
   pendingOfflinePartners: QueuedPartnerSubmission[];
-  updateMyHours: (hours: number, targetDate?: string) => Promise<{ error: any }>;
-  updateMemberHours: (memberId: string, hours: number, targetDate?: string) => Promise<{ error: any }>;
+  pendingOfflineHours: QueuedHoursSubmission[];
+  updateMyHours: (hours: number, targetDate?: string) => Promise<{ error: any; queued?: boolean }>;
+  updateMemberHours: (
+    memberId: string,
+    hours: number,
+    targetDate?: string
+  ) => Promise<{ error: any; queued?: boolean }>;
   updateDeclaredCollectors: (count: number) => Promise<{ error: any }>;
   saveDailyNotes: (notes: string) => Promise<{ error: any }>;
   setAttendance: (userId: string, isPresent: boolean) => Promise<{ error: string | null }>;
@@ -185,13 +203,19 @@ interface WorkDayContextType {
   ) => Promise<AddPartnerResult>;
   updatePartner: (
     partnerId: string,
-    data: { age: number; amount: number; paymentType: string }
+    data: { age: number; amount: number; paymentType: string; createdBy?: string }
+  ) => Promise<{ error: any }>;
+  updatePartnerStatus: (
+    partnerId: string,
+    status: SocioStatus,
+    reason?: string | null
   ) => Promise<{ error: any }>;
   deletePartner: (partnerId: string) => Promise<{ error: any }>;
   movePartnersToDate: (
     partnerIds: string[],
     targetDate: string
   ) => Promise<MovePartnersResult>;
+  discardOfflinePartner: (clientRequestId: string) => void;
   closeCurrentDay: (
     presentUserIdsOrAuto?: string[] | boolean,
     notes?: string
@@ -204,7 +228,12 @@ interface WorkDayContextType {
     endDate: string,
     userId?: string | null
   ) => Promise<{ data: StatsRangeResponse | null; error: string | null }>;
-  retryOfflineQueue: () => Promise<{ sent: number; deduplicated: number; failed: number }>;
+  retryOfflineQueue: () => Promise<{
+    sent: number;
+    deduplicated: number;
+    failed: number;
+    hoursSent?: number;
+  }>;
   weeklyReports: WeeklyMemberReport[];
   saveWeeklyReport: (report: WeeklyMemberReport) => Promise<{ error: any }>;
 }
@@ -286,18 +315,48 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [loading, setLoading] = useState<boolean>(false);
   const [hasInitialLoaded, setHasInitialLoaded] = useState<boolean>(false);
   const [loadedDate, setLoadedDate] = useState<string | null>(null);
-  const [isConnected, setIsConnected] = useState<boolean>(true);
+  const [realtimeSubscribed, setRealtimeSubscribed] = useState<boolean>(true);
+  const [browserOnline, setBrowserOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true
+  );
   const [weeklyReports, setWeeklyReports] = useState<WeeklyMemberReport[]>([]);
   const [offlineVersion, setOfflineVersion] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOnline = () => setBrowserOnline(true);
+    const onOffline = () => setBrowserOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const isConnected = browserOnline && realtimeSubscribed;
 
   const pendingOfflinePartners = useMemo(() => {
     void offlineVersion;
     return isAuthenticated ? getOfflineQueue(currentMember?.id) : [];
   }, [offlineVersion, currentMember?.id, isAuthenticated]);
 
+  const pendingOfflineHours = useMemo(() => {
+    void offlineVersion;
+    return isAuthenticated ? getOfflineHoursQueue(currentMember?.id) : [];
+  }, [offlineVersion, currentMember?.id, isAuthenticated]);
+
   const refreshPendingOffline = useCallback(() => {
     setOfflineVersion((v) => v + 1);
   }, []);
+
+  const discardOfflinePartner = useCallback(
+    (clientRequestId: string) => {
+      removeOfflinePartner(clientRequestId);
+      refreshPendingOffline();
+    },
+    [refreshPendingOffline]
+  );
 
   const isViewingHistory = selectedDate !== todayStr;
   const activeWorkDay: WorkDay = {
@@ -334,9 +393,17 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       dbAttendanceRows: DailyAttendance[] = [],
       dayPartners: Partner[] = []
     ): ShiftAssignment[] => {
+      const queuedHours = getOfflineHoursQueue();
       return teamMembers.map((m) => {
         const matchedHour = (dbHoursRows || []).find((r: any) => r.user_id === m.id);
-        const hrs = matchedHour ? Number(matchedHour.hours_worked || 0) : 0;
+        const queuedMatch = queuedHours.find(
+          (q) => q.userId === m.id && q.targetDate === dateStr
+        );
+        const hrs = queuedMatch
+          ? Number(queuedMatch.hours || 0)
+          : matchedHour
+            ? Number(matchedHour.hours_worked || 0)
+            : 0;
         const matchedAtt = (dbAttendanceRows || []).find((a) => a.user_id === m.id);
         const hasPartner = dayPartners.some(
           (p) => p.created_by === m.id || p.team_member_id === m.id
@@ -664,7 +731,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [canSessionQuery, isSessionReadySync, fetchOperationalDate, buildShiftsFromDb, loadAvailableDates, loadDayData, setSelectedDate]);
 
-  // Suscripción Realtime en todas las tablas operativas (incluyendo daily_attendance y daily_closures)
+  // Suscripción Realtime en todas las tablas operativas
   useEffect(() => {
     if (!canSessionQuery) return;
 
@@ -751,7 +818,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       )
       .subscribe((status) => {
         if (!isSessionReadySync()) return;
-        setIsConnected(status === 'SUBSCRIBED');
+        setRealtimeSubscribed(status === 'SUBSCRIBED');
         if (status === 'SUBSCRIBED') {
           loadDayData(selectedDate);
         }
@@ -782,7 +849,11 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
   const myHours = myShift ? Number(myShift.hours_worked) : 0;
 
-  const updateMemberHours = async (memberId: string, hours: number, targetDate?: string) => {
+  const updateMemberHours = async (
+    memberId: string,
+    hours: number,
+    targetDate?: string
+  ): Promise<{ error: any; queued?: boolean }> => {
     if (!isAuthenticated || !currentMember) {
       return { error: 'Debes iniciar sesión primero.' };
     }
@@ -801,21 +872,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { error: 'No podés cargar horas para una fecha futura.' };
     }
 
-    try {
-      const { error } = await supabase.from('captor_daily_hours').upsert(
-        {
-          operational_date: effectiveDate,
-          user_id: memberId,
-          hours_worked: numHours,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'operational_date,user_id' }
-      );
-
-      if (error) {
-        return { error: error.message || 'No se pudieron guardar las horas en la base de datos.' };
-      }
-
+    const applyOptimisticShift = () => {
       if (effectiveDate === selectedDate) {
         setShifts((prev) =>
           prev.map((s) =>
@@ -830,10 +887,48 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
           )
         );
       }
+    };
 
+    const queueHoursOffline = () => {
+      const targetName =
+        teamMembers.find((m) => m.id === memberId)?.display_name || currentMember.display_name;
+      enqueueOfflineHours({
+        userId: memberId,
+        userName: targetName,
+        targetDate: effectiveDate,
+        hours: numHours,
+      });
+      refreshPendingOffline();
+      applyOptimisticShift();
+    };
+
+    try {
+      const { error } = await supabase.from('captor_daily_hours').upsert(
+        {
+          operational_date: effectiveDate,
+          user_id: memberId,
+          hours_worked: numHours,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'operational_date,user_id' }
+      );
+
+      if (error) {
+        if (isNetworkError(error)) {
+          queueHoursOffline();
+          return { error: null, queued: true };
+        }
+        return { error: error.message || 'No se pudieron guardar las horas en la base de datos.' };
+      }
+
+      applyOptimisticShift();
       await loadAvailableDates();
       return { error: null };
     } catch (err: any) {
+      if (isNetworkError(err)) {
+        queueHoursOffline();
+        return { error: null, queued: true };
+      }
       return { error: err?.message || 'Error de conexión al guardar horas.' };
     }
   };
@@ -1108,7 +1203,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updatePartner = async (
     partnerId: string,
-    data: { age: number; amount: number; paymentType: string }
+    data: { age: number; amount: number; paymentType: string; createdBy?: string }
   ) => {
     const p = partners.find((item) => item.id === partnerId);
     if (!p) return { error: 'Registro no encontrado.' };
@@ -1118,17 +1213,22 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     const { pts, methodId, methodName } = mapPaymentTypeToDb(data.paymentType);
+    const updatePayload: Record<string, unknown> = {
+      age: data.age,
+      amount: data.amount,
+      payment_method_id: methodId,
+      payment_method_name: methodName,
+      points: pts,
+    };
+
+    if (isAdmin && data.createdBy && data.createdBy !== p.created_by) {
+      updatePayload.created_by = data.createdBy;
+    }
 
     try {
       const { data: savedRow, error } = await supabase
         .from('socios')
-        .update({
-          age: data.age,
-          amount: data.amount,
-          payment_method_id: methodId,
-          payment_method_name: methodName,
-          points: pts,
-        })
+        .update(updatePayload)
         .eq('id', partnerId)
         .select('*')
         .maybeSingle();
@@ -1140,6 +1240,44 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { error: null };
     } catch (err: any) {
       return { error: err?.message || 'Error de conexión al modificar socio.' };
+    }
+  };
+
+  const updatePartnerStatus = async (
+    partnerId: string,
+    status: SocioStatus,
+    reason?: string | null
+  ) => {
+    const p = partners.find((item) => item.id === partnerId);
+    if (!p) return { error: 'Registro no encontrado.' };
+
+    if (!isAdmin && p.created_by !== currentMember?.id && p.team_member_id !== currentMember?.id) {
+      return { error: 'No tienes permiso para cambiar el estado de socios de otros captadores.' };
+    }
+
+    const cleanReason =
+      status === 'active'
+        ? null
+        : (reason?.trim() || 'Sin motivo especificado');
+
+    try {
+      const { data: savedRow, error } = await supabase
+        .from('socios')
+        .update({
+          status,
+          status_reason: cleanReason,
+        })
+        .eq('id', partnerId)
+        .select('*')
+        .maybeSingle();
+
+      if (error) return { error: error.message || 'No se pudo actualizar el estado del socio.' };
+      if (!savedRow) return { error: 'No tienes permiso o el registro ya no existe.' };
+
+      await loadDayData(selectedDate);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err?.message || 'Error de conexión al cambiar estado del socio.' };
     }
   };
 
@@ -1451,67 +1589,99 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
     sent: number;
     deduplicated: number;
     failed: number;
+    hoursSent?: number;
   }> => {
     if (!isAuthenticated || !currentMember) {
-      return { sent: 0, deduplicated: 0, failed: 0 };
+      return { sent: 0, deduplicated: 0, failed: 0, hoursSent: 0 };
     }
 
-    const summary = await flushOfflineQueue(async (item) => {
-      const { pts, methodId, methodName } = mapPaymentTypeToDb(item.paymentType);
-      try {
-        const { error } = await supabase
-          .from('socios')
-          .insert({
-            operational_date: item.targetDate,
-            age: item.age,
-            amount: item.amount,
-            payment_method_id: methodId,
-            payment_method_name: methodName,
-            points: pts,
-            created_by: item.userId,
-            created_by_name: item.userName || currentMember.display_name,
-            client_request_id: item.clientRequestId,
-          })
-          .select('id')
-          .single();
+    const [partnerSummary, hoursSummary] = await Promise.all([
+      flushOfflineQueue(async (item) => {
+        const { pts, methodId, methodName } = mapPaymentTypeToDb(item.paymentType);
+        try {
+          const { error } = await supabase
+            .from('socios')
+            .insert({
+              operational_date: item.targetDate,
+              age: item.age,
+              amount: item.amount,
+              payment_method_id: methodId,
+              payment_method_name: methodName,
+              points: pts,
+              created_by: item.userId,
+              created_by_name: item.userName || currentMember.display_name,
+              client_request_id: item.clientRequestId,
+            })
+            .select('id')
+            .single();
 
-        if (!error) {
-          return { ok: true };
+          if (!error) {
+            return { ok: true };
+          }
+
+          if (error.code === '23505') {
+            return { ok: true, duplicate: true };
+          }
+
+          return {
+            ok: false,
+            retryable: isNetworkError(error),
+            error: error.message || 'Error al sincronizar socio pendiente.',
+          };
+        } catch (err: any) {
+          return {
+            ok: false,
+            retryable: isNetworkError(err),
+            error: err?.message || 'Error de conexión al sincronizar.',
+          };
         }
-
-        if (error.code === '23505') {
-          return { ok: true, duplicate: true };
+      }, currentMember.id),
+      flushOfflineHoursQueue(async (item) => {
+        try {
+          const { error } = await supabase.from('captor_daily_hours').upsert(
+            {
+              operational_date: item.targetDate,
+              user_id: item.userId,
+              hours_worked: item.hours,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'operational_date,user_id' }
+          );
+          if (!error) return { ok: true };
+          return {
+            ok: false,
+            retryable: isNetworkError(error),
+            error: error.message || 'Error al sincronizar horas.',
+          };
+        } catch (err: any) {
+          return {
+            ok: false,
+            retryable: isNetworkError(err),
+            error: err?.message || 'Error de conexión al sincronizar horas.',
+          };
         }
-
-        return {
-          ok: false,
-          retryable: isNetworkError(error),
-          error: error.message || 'Error al sincronizar socio pendiente.',
-        };
-      } catch (err: any) {
-        return {
-          ok: false,
-          retryable: isNetworkError(err),
-          error: err?.message || 'Error de conexión al sincronizar.',
-        };
-      }
-    }, currentMember.id);
+      }, currentMember.id),
+    ]);
 
     refreshPendingOffline();
-    if (summary.sent + summary.deduplicated > 0) {
+    if (partnerSummary.sent + partnerSummary.deduplicated + hoursSummary.sent > 0) {
       await Promise.all([loadDayData(selectedDateRef.current), loadAvailableDates()]);
     }
     return {
-      sent: summary.sent,
-      deduplicated: summary.deduplicated,
-      failed: summary.failed,
+      sent: partnerSummary.sent,
+      deduplicated: partnerSummary.deduplicated,
+      failed: partnerSummary.failed + hoursSummary.failed,
+      hoursSent: hoursSummary.sent,
     };
   }, [isAuthenticated, currentMember, loadDayData, loadAvailableDates, refreshPendingOffline]);
 
   useEffect(() => {
     if (!isAuthenticated || !currentMember) return;
     return registerOnlineQueueFlush(() => {
-      if (getOfflineQueue(currentMember.id).length > 0) {
+      if (
+        getOfflineQueue(currentMember.id).length > 0 ||
+        getOfflineHoursQueue(currentMember.id).length > 0
+      ) {
         void retryOfflineQueue();
       }
     });
@@ -1549,6 +1719,7 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isConnected,
         myHours,
         pendingOfflinePartners,
+        pendingOfflineHours,
         updateMyHours,
         updateMemberHours,
         updateDeclaredCollectors,
@@ -1557,8 +1728,10 @@ export const WorkDayProvider: React.FC<{ children: React.ReactNode }> = ({ child
         syncAttendanceFromActivity,
         addPartner,
         updatePartner,
+        updatePartnerStatus,
         deletePartner,
         movePartnersToDate,
+        discardOfflinePartner,
         closeCurrentDay,
         reopenDay,
         exitHistoricalView,

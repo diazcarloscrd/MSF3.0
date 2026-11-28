@@ -9,6 +9,7 @@ import {
   Edit3,
   KeyRound,
   Plus,
+  Search,
   ShieldAlert,
   UserCheck,
   UserPlus,
@@ -16,6 +17,15 @@ import {
   UserX,
   X,
 } from 'lucide-react';
+
+type TeamFilterMode = 'REAL_TEAM' | 'ACTIVE_ONLY' | 'ALL_WITH_TESTS';
+
+function isAutomatedTestProfile(member: TeamMember): boolean {
+  return (
+    /^e2e_(?:test|life)_/i.test(member.username) ||
+    /^m2\s*probe/i.test(member.display_name)
+  );
+}
 
 async function invokeAdminTeamManager(
   payload: AdminTeamManagerRequest
@@ -71,6 +81,10 @@ async function invokeAdminTeamManager(
 export function TeamManagementSection() {
   const { isAdmin, allProfiles, profile, refreshTeamMembers } = useAuth();
 
+  const [filterMode, setFilterMode] = useState<TeamFilterMode>('REAL_TEAM');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [sessionTouchedUsernames, setSessionTouchedUsernames] = useState<string[]>([]);
+
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [createUsername, setCreateUsername] = useState<string>('');
   const [createFullName, setCreateFullName] = useState<string>('');
@@ -105,6 +119,32 @@ export function TeamManagementSection() {
     [allProfiles]
   );
 
+  const realTeamCount = useMemo(
+    () => allProfiles.filter((m) => m.is_active || !isAutomatedTestProfile(m)).length,
+    [allProfiles]
+  );
+
+  const visibleProfiles = useMemo(() => {
+    const touchedSet = new Set(sessionTouchedUsernames);
+    const q = searchTerm.trim().toLowerCase();
+
+    return sortedProfiles.filter((m) => {
+      const isTouched = touchedSet.has(m.username);
+      if (q) {
+        return (
+          m.display_name.toLowerCase().includes(q) ||
+          m.username.toLowerCase().includes(q)
+        );
+      }
+      if (isTouched) return true;
+      if (filterMode === 'ACTIVE_ONLY') return m.is_active;
+      if (filterMode === 'REAL_TEAM') {
+        return m.is_active || !isAutomatedTestProfile(m);
+      }
+      return true;
+    });
+  }, [sortedProfiles, filterMode, searchTerm, sessionTouchedUsernames]);
+
   if (!isAdmin) {
     return (
       <div className="bg-white rounded-2xl border border-[#E2DBD0] p-6 shadow-sm text-center space-y-2">
@@ -118,6 +158,12 @@ export function TeamManagementSection() {
       </div>
     );
   }
+
+  const markTouched = (uname: string) => {
+    setSessionTouchedUsernames((prev) =>
+      prev.includes(uname) ? prev : [...prev, uname]
+    );
+  };
 
   const openCreateForm = () => {
     setEditingMember(null);
@@ -169,6 +215,7 @@ export function TeamManagementSection() {
       return;
     }
 
+    markTouched(cleanUsername);
     await refreshTeamMembers();
     setIsCreateOpen(false);
     setCreateUsername('');
@@ -222,6 +269,7 @@ export function TeamManagementSection() {
       return;
     }
 
+    markTouched(editingMember.username);
     await refreshTeamMembers();
     setEditingMember(null);
     setFeedback({
@@ -243,6 +291,7 @@ export function TeamManagementSection() {
       return;
     }
 
+    markTouched(member.username);
     setPendingUserId(member.id);
     const nextActive = !member.is_active;
     const { error } = await invokeAdminTeamManager({
@@ -299,6 +348,7 @@ export function TeamManagementSection() {
     }
 
     const updatedName = resetTarget.display_name;
+    markTouched(resetTarget.username);
     setResetTarget(null);
     setResetPasswordVal('');
     await refreshTeamMembers();
@@ -318,8 +368,8 @@ export function TeamManagementSection() {
             <span>Gestión de Equipo</span>
           </h3>
           <p className="text-xs text-neutral-500 font-medium mt-0.5">
-            {allProfiles.length} integrantes totales •{' '}
-            <strong className="text-neutral-800">{activeCount} activos</strong>
+            <strong className="text-neutral-800">{activeCount} activos</strong> • {realTeamCount}{' '}
+            integrantes del equipo
           </p>
         </div>
 
@@ -340,6 +390,59 @@ export function TeamManagementSection() {
             </>
           )}
         </button>
+      </div>
+
+      {/* BARRA DE FILTROS RÁPIDOS (SIN RUIDO DE CUENTAS DE PRUEBA POR DEFECTO) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#F7F3EE]/60 p-3 rounded-2xl border border-[#E2DBD0]">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterMode('REAL_TEAM')}
+            className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition-colors ${
+              filterMode === 'REAL_TEAM'
+                ? 'bg-[#D6001C] text-white border-[#D6001C]'
+                : 'bg-white text-neutral-700 border-[#E2DBD0]'
+            }`}
+          >
+            Equipo MSF ({realTeamCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode('ACTIVE_ONLY')}
+            className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition-colors ${
+              filterMode === 'ACTIVE_ONLY'
+                ? 'bg-[#D6001C] text-white border-[#D6001C]'
+                : 'bg-white text-neutral-700 border-[#E2DBD0]'
+            }`}
+          >
+            Solo activos ({activeCount})
+          </button>
+          {allProfiles.length > realTeamCount && (
+            <button
+              type="button"
+              onClick={() => setFilterMode('ALL_WITH_TESTS')}
+              className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                filterMode === 'ALL_WITH_TESTS'
+                  ? 'bg-neutral-900 text-white border-neutral-900'
+                  : 'bg-white text-neutral-500 border-[#E2DBD0]'
+              }`}
+            >
+              Todos ({allProfiles.length})
+            </button>
+          )}
+        </div>
+
+        <div className="relative w-full sm:w-56">
+          <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Filtrar listado..."
+            aria-label="Filtrar listado de equipo"
+            className="w-full min-h-[40px] pl-8 pr-3 py-1.5 rounded-xl bg-white border border-[#E2DBD0] text-base sm:text-xs font-bold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-[#D6001C]"
+          />
+        </div>
       </div>
 
       {/* FEEDBACK GENERAL */}
@@ -568,9 +671,9 @@ export function TeamManagementSection() {
         </form>
       )}
 
-      {/* LISTA UNIFICADA DE INTEGRANTES (SIN DIVS ANIDADOS EN EL NOMBRE/USUARIO) */}
+      {/* LISTA UNIFICADA DE INTEGRANTES */}
       <ul className="space-y-2.5">
-        {sortedProfiles.map((member) => {
+        {visibleProfiles.map((member) => {
           const isSelf = member.id === profile?.id;
           const isBusy = pendingUserId === member.id;
 
@@ -666,7 +769,7 @@ export function TeamManagementSection() {
         })}
       </ul>
 
-      {/* MODAL RESTABLECER CONTRASEÑA (SIEMPRE AL FINAL DEL COMPONENTE) */}
+      {/* MODAL RESTABLECER CONTRASEÑA */}
       {resetTarget && (
         <div
           role="dialog"

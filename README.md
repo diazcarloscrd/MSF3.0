@@ -1,4 +1,4 @@
-# MSF Argentina – Control de Jornada & Captación F2F 3.0 (v3.1)
+# MSF Argentina – Control de Jornada & Captación F2F 3.0 (v3.2)
 
 **Producción (referencia):** https://msf3.vercel.app/ (`brvwhnyjemxqsnuwqwwt`, rama `main`)  
 **Staging (entorno activo de actualización):** https://msf3-git-staging-diaz-carlos-crd.vercel.app (`msf3-staging` · `tfggfeaszonentggtnfy`, rama `staging`)  
@@ -7,9 +7,15 @@
 
 ---
 
-## 1. Descripción General y Novedades v3.1
+## 1. Descripción General y Novedades v3.2
 
 Sistema colaborativo en tiempo real para el registro de socios, control horario, estadísticas, cierre diario por WhatsApp, planilla semanal y administración de equipo F2F de Médicos Sin Fronteras Argentina.
+
+### Capacidades clave v3.2 (Mejoras de campo para captadores)
+- **Cabecera móvil compacta y pestañas en 1 fila (Bloque A):** Header fijo ultra-liviano (~52 px) con indicador de estado en línea/offline y acceso directo al Instructivo; barra de pestañas sin superposición (`ELEMENT_OCCLUDED` resuelto), tarjetas móviles sin recortes en `Planilla Semanal` y `Rendimiento Individual`, y soporte PWA (`manifest.webmanifest`).
+- **Carga rápida de aportes y turnos flexibles (Bloques B & C):** Monto mínimo oficial de **`$ 7.000`**, chips rápidos **`$ 12.000` / `$ 15.000` / `$ 18.000`**, vista previa ARS en vivo + alerta de monto alto (`>= $ 100.000`), escudo anti-duplicados de 3 minutos, botón 1-toque **`+4h`** y presets de horas exactas y medias horas (`2h` a `5.5h` + `0h Franco`) con cola offline de horas.
+- **Meta diaria `0,25 P/H` personal y de equipo ("Todos juntos"):** Barras de progreso en vivo en `Carga & Horas` y badges `Meta ✓` en `Estadísticas`.
+- **Bajas / Inválidas por socio con motivo y reasignación Admin (Bloques C & D):** Marcado individual de socio como `Inválida` o `Baja` con motivo auditado (descuenta de métricas activas y alimenta `Planilla Semanal`), cambio rápido de usuario en Login (`×`), reasignación de titular por Admin y tags rápidos de clima/incidencias en `Cierre WhatsApp`.
 
 ### Capacidades clave incorporadas (Módulos A–G)
 - **Layout móvil responsive & accesibilidad táctil (Módulo A):** Diseño sin desborde horizontal (`360px` / `390×844` / `1280×800`), navegación adaptable de 5 pestañas para captadores y 7 para administradores, skeletons de hidratación inicial, reset de scroll al cambiar de pestaña y controles de acción `>= 44×44 px` con separación `>= 8 px`.

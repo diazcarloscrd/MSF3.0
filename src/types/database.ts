@@ -2,6 +2,20 @@ export type UserRole = 'ADMIN' | 'COLLECTOR';
 export type WorkDayStatus = 'OPEN' | 'CLOSED';
 export type PaymentMethodType = 'credit_card' | 'debit_card' | 'bank_cbu' | 'prepaid_wallet';
 export type DbPaymentMethodId = 'credito' | 'debito' | 'cbu' | 'prepaga';
+export type SocioStatus = 'active' | 'invalid' | 'cancelled';
+
+export const MIN_CONTRIBUTION_AMOUNT = 7000;
+export const SUGGESTED_AMOUNTS = [12000, 15000, 18000] as const;
+export const HIGH_AMOUNT_WARNING_THRESHOLD = 100000;
+export const DAILY_TARGET_PPH = 0.25;
+export const HOUR_PRESETS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5] as const;
+
+export const SOCIO_CANCELLATION_REASONS = [
+  'Error en tarjeta / rechazo',
+  'Error de tipeo',
+  'Baja / arrepentimiento',
+  'Datos inválidos',
+] as const;
 
 export interface PaymentMethodRule {
   payment_type: PaymentMethodType;
@@ -99,6 +113,10 @@ export interface Partner {
   amount?: number;
   contribution_frequency: string;
   captured_at: string;
+  status?: SocioStatus;
+  status_reason?: string | null;
+  status_updated_at?: string | null;
+  status_updated_by?: string | null;
   additional_fields?: Record<string, any>;
   client_request_id?: string | null;
   updated_by?: string | null;
@@ -146,6 +164,8 @@ export interface MemberPerformance {
   debit_card_count: number;
   bank_cbu_count: number;
   prepaid_wallet_count: number;
+  bajas_count?: number;
+  bajas_points?: number;
   partners_per_hour: number | null;
   points_per_hour: number | null;
   amount_per_hour: number | null;
@@ -159,6 +179,8 @@ export interface ClosureSummaryData {
   total_points: number;
   total_amount: number;
   average_age: number | null;
+  bajas_count?: number;
+  bajas_points?: number;
   breakdown: {
     credit_card: { count: number; points: number };
     debit_card: { count: number; points: number };
@@ -226,6 +248,8 @@ export interface RangeStatsSummary {
   cbu_points: number;
   prepaga_count: number;
   prepaga_points: number;
+  bajas_count?: number;
+  bajas_points?: number;
   socios_per_hour: number | null;
   points_per_hour: number | null;
   average_amount: number | null;
@@ -244,6 +268,8 @@ export interface RangeStatsByMember {
   debito_count: number;
   cbu_count: number;
   prepaga_count: number;
+  bajas_count?: number;
+  bajas_points?: number;
   socios_per_hour: number | null;
   points_per_hour: number | null;
   average_amount: number | null;
@@ -273,6 +299,8 @@ export interface RangeStatsSocioRow {
   payment_method_id: DbPaymentMethodId | string;
   payment_method_name: string;
   points: number;
+  status?: SocioStatus | string;
+  status_reason?: string | null;
   created_at: string;
   created_by: string | null;
   created_by_name: string;
@@ -341,6 +369,8 @@ export interface HybridWeeklyRow {
   live_hours: number;
   live_total_amount: number;
   live_partners: number;
+  detected_invalid_points?: number;
+  detected_invalid_count?: number;
   saved_report?: WeeklyMemberReport;
 }
 
@@ -366,29 +396,32 @@ export interface MovePartnersResult {
   error: string | null;
 }
 
-export const PAYMENT_METHOD_CONFIG: Record<PaymentMethodType, { label: string; points: number; badgeColor: string; description: string }> = {
+export const PAYMENT_METHOD_CONFIG: Record<
+  PaymentMethodType,
+  { label: string; points: number; badgeColor: string; description: string }
+> = {
   credit_card: {
     label: 'TARJETA DE CRÉDITO',
     points: 1.0,
     badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-    description: '1,0 punto'
+    description: '1,0 punto',
   },
   debit_card: {
     label: 'TARJETA DE DÉBITO',
     points: 0.7,
     badgeColor: 'bg-blue-100 text-blue-800 border-blue-300',
-    description: '0,7 puntos'
+    description: '0,7 puntos',
   },
   bank_cbu: {
     label: 'CBU / CVU BANCARIO',
     points: 0.6,
     badgeColor: 'bg-purple-100 text-purple-800 border-purple-300',
-    description: '0,6 puntos'
+    description: '0,6 puntos',
   },
   prepaid_wallet: {
     label: 'TARJETA PREPAGA / BILLETERA',
     points: 0.4,
     badgeColor: 'bg-amber-100 text-amber-800 border-amber-300',
-    description: '0,4 puntos'
-  }
+    description: '0,4 puntos',
+  },
 };

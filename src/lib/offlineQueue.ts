@@ -2,6 +2,7 @@ import { PaymentMethodType } from '../types/database';
 
 export const PARTNER_DRAFT_KEY = 'msf_partner_draft_v1';
 export const OFFLINE_QUEUE_KEY = 'msf_offline_partners_queue_v1';
+export const OFFLINE_HOURS_QUEUE_KEY = 'msf_offline_hours_queue_v1';
 
 export interface PartnerDraft {
   age: string;
@@ -25,6 +26,17 @@ export interface QueuedPartnerSubmission {
   lastError?: string | null;
 }
 
+export interface QueuedHoursSubmission {
+  key: string; // `${userId}::${targetDate}`
+  userId: string;
+  userName?: string;
+  targetDate: string;
+  hours: number;
+  queuedAt: string;
+  attempts: number;
+  lastError?: string | null;
+}
+
 export interface OfflineFlushSubmitResult {
   ok: boolean;
   duplicate?: boolean;
@@ -37,6 +49,12 @@ export interface OfflineFlushSummary {
   deduplicated: number;
   failed: number;
   remaining: QueuedPartnerSubmission[];
+}
+
+export interface OfflineHoursFlushSummary {
+  sent: number;
+  failed: number;
+  remaining: QueuedHoursSubmission[];
 }
 
 function getStorage(): Storage | null {
@@ -333,6 +351,163 @@ export async function flushOfflineQueue(
   });
 
   inFlightFlushPromises.set(flushKey, promise);
+  return promise;
+}
+
+// ============================================================================
+// COLA OFFLINE DE HORAS TRABAJADAS (idempotente por userId + targetDate)
+// ============================================================================
+
+function readAllQueuedHours(): QueuedHoursSubmission[] {
+  const storage = getStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(OFFLINE_HOURS_QUEUE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is QueuedHoursSubmission =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof item.key === 'string' &&
+        typeof item.userId === 'string' &&
+        typeof item.targetDate === 'string' &&
+        typeof item.hours === 'number'
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeAllQueuedHours(items: QueuedHoursSubmission[]): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    if (items.length === 0) {
+      storage.removeItem(OFFLINE_HOURS_QUEUE_KEY);
+    } else {
+      storage.setItem(OFFLINE_HOURS_QUEUE_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getOfflineHoursQueue(userId?: string): QueuedHoursSubmission[] {
+  const all = readAllQueuedHours();
+  if (!userId) return all;
+  return all.filter((item) => item.userId === userId);
+}
+
+export function enqueueOfflineHours(item: {
+  userId: string;
+  userName?: string;
+  targetDate: string;
+  hours: number;
+}): QueuedHoursSubmission[] {
+  const key = `${item.userId}::${item.targetDate}`;
+  const all = readAllQueuedHours();
+  const nextEntry: QueuedHoursSubmission = {
+    key,
+    userId: item.userId,
+    userName: item.userName,
+    targetDate: item.targetDate,
+    hours: item.hours,
+    queuedAt: new Date().toISOString(),
+    attempts: 0,
+    lastError: null,
+  };
+  const existingIdx = all.findIndex((entry) => entry.key === key);
+  const updated =
+    existingIdx >= 0
+      ? all.map((entry, idx) => (idx === existingIdx ? nextEntry : entry))
+      : [...all, nextEntry];
+  writeAllQueuedHours(updated);
+  return updated;
+}
+
+export function removeOfflineHours(key: string): QueuedHoursSubmission[] {
+  const all = readAllQueuedHours();
+  const updated = all.filter((item) => item.key !== key);
+  writeAllQueuedHours(updated);
+  return updated;
+}
+
+export function clearOfflineHoursQueue(userId?: string): void {
+  if (!userId) {
+    writeAllQueuedHours([]);
+    return;
+  }
+  const all = readAllQueuedHours();
+  writeAllQueuedHours(all.filter((item) => item.userId !== userId));
+}
+
+const inFlightHoursFlushPromises = new Map<string, Promise<OfflineHoursFlushSummary>>();
+
+export async function flushOfflineHoursQueue(
+  submitFn: (item: QueuedHoursSubmission) => Promise<OfflineFlushSubmitResult>,
+  userId?: string
+): Promise<OfflineHoursFlushSummary> {
+  const flushKey = userId ?? '__all_hours__';
+  const existing = inFlightHoursFlushPromises.get(flushKey);
+  if (existing) return existing;
+
+  const runFlush = async (): Promise<OfflineHoursFlushSummary> => {
+    const snapshot = getOfflineHoursQueue(userId);
+    let sent = 0;
+    let failed = 0;
+
+    for (const item of snapshot) {
+      try {
+        const result = await submitFn(item);
+        if (result.ok) {
+          removeOfflineHours(item.key);
+          sent += 1;
+        } else {
+          failed += 1;
+          const all = readAllQueuedHours();
+          writeAllQueuedHours(
+            all.map((entry) =>
+              entry.key === item.key
+                ? {
+                    ...entry,
+                    attempts: (entry.attempts || 0) + 1,
+                    lastError: result.error ?? entry.lastError ?? null,
+                  }
+                : entry
+            )
+          );
+          if (
+            result.retryable !== false &&
+            typeof navigator !== 'undefined' &&
+            navigator.onLine === false
+          ) {
+            break;
+          }
+        }
+      } catch {
+        failed += 1;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          break;
+        }
+      }
+    }
+
+    return {
+      sent,
+      failed,
+      remaining: getOfflineHoursQueue(userId),
+    };
+  };
+
+  const promise = runFlush().finally(() => {
+    if (inFlightHoursFlushPromises.get(flushKey) === promise) {
+      inFlightHoursFlushPromises.delete(flushKey);
+    }
+  });
+
+  inFlightHoursFlushPromises.set(flushKey, promise);
   return promise;
 }
 

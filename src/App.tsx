@@ -16,6 +16,7 @@ import { AuditLogSection } from './components/AuditLogSection';
 import { formatBuenosAiresDate } from './lib/stats';
 import { isValidPastOrTodayDate } from './lib/dateUtils';
 import {
+  ArrowUp,
   LayoutDashboard,
   UserPlus,
   ListOrdered,
@@ -41,6 +42,7 @@ const MainAppContent: React.FC = () => {
   const {
     isViewingHistory,
     selectedDate,
+    setSelectedDate,
     todayStr,
     exitHistoricalView,
     newDayNotice,
@@ -48,6 +50,8 @@ const MainAppContent: React.FC = () => {
     hasInitialLoaded,
   } = useWorkDay();
   const [activeTab, setActiveTab] = useState<AppTab>('CARGA');
+  const [isLiveTodayAllStats, setIsLiveTodayAllStats] = useState<boolean>(true);
+  const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [cargaDateState, setCargaDateState] = useState<{
     memberId: string;
     date: string;
@@ -106,6 +110,14 @@ const MainAppContent: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 480);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   // Restablecer foco y scroll al cambiar estado de autenticación
   useEffect(() => {
     if (document.activeElement instanceof HTMLElement) {
@@ -132,9 +144,23 @@ const MainAppContent: React.FC = () => {
     } else {
       setCargaDateState(null);
     }
+    if (tab === 'DASHBOARD') {
+      setIsLiveTodayAllStats(true);
+    }
     setActiveTab(tab);
     resetScroll();
   };
+
+  const handleOpenHistoricalDate = useCallback(
+    (dateStr: string) => {
+      if (!isValidPastOrTodayDate(dateStr, todayStr)) return;
+      setCargaDateState(null);
+      setSelectedDate(dateStr);
+      setActiveTab('SOCIOS');
+      resetScroll();
+    },
+    [todayStr, setSelectedDate, resetScroll]
+  );
 
   if (authLoading) {
     return (
@@ -153,33 +179,44 @@ const MainAppContent: React.FC = () => {
   }
 
   const tabClass = (tab: AppTab) =>
-    `min-h-[44px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+    `min-h-[46px] flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 px-1.5 sm:px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl text-[10px] min-[400px]:text-[11px] md:text-xs font-black transition-colors duration-150 cursor-pointer whitespace-nowrap select-none ${
       effectiveTab === tab
         ? 'bg-[#D6001C] text-white shadow-xs'
-        : 'bg-white/90 text-neutral-700 hover:bg-white border border-[#E2DBD0]'
+        : 'bg-white text-neutral-700 hover:bg-neutral-50 border border-[#E2DBD0]'
     }`;
 
   return (
     <div className="min-h-screen w-full min-w-0 overflow-x-clip bg-[#F7F3EE] text-neutral-900 flex flex-col antialiased">
-      {/* CONTENEDOR SUPERIOR STICKY UNIFICADO (EVITA SOLAPAMIENTOS EN CUALQUIER PANTALLA) */}
-      <div className="sticky top-0 z-40 bg-[#F7F3EE]/95 backdrop-blur-md border-b border-[#E2DBD0] mb-4 sm:mb-5 shadow-2xs">
+      {/* SOLO EL HEADER ULTRA COMPACTO (~52px) ES STICKY: NUNCA TAPA CONTROLES NI TECLADO EN MÓVIL */}
+      <div className="sticky top-0 z-40 bg-[#F7F3EE]/95 backdrop-blur-md shadow-2xs">
         <Header
           onBeforeSignOut={() => {
             setCargaDateState(null);
             setActiveTab('CARGA');
           }}
         />
+      </div>
 
-        {/* NAVEGACIÓN EN PESTAÑAS (ADAPTABLE SIN RECORTE EN MÓVIL NI DESKTOP) */}
-        <div className="max-w-4xl mx-auto px-3 sm:px-4">
-          <nav className="flex flex-wrap items-center gap-2 py-2" aria-label="Navegación principal">
+      {/* BARRA DE PESTAÑAS COMPACTA Y TÁCTIL (1 FILA EN CAPTADOR >=380px Y EN DESKTOP) */}
+      <div className="border-b border-[#E2DBD0]/90 bg-[#F7F3EE] mb-3.5 sm:mb-5">
+        <div className="max-w-4xl mx-auto px-2.5 sm:px-4 py-2">
+          <nav
+            className={
+              isAdmin
+                ? 'grid grid-cols-4 md:flex md:flex-nowrap md:items-center gap-1.5 md:gap-2'
+                : 'grid grid-cols-3 min-[380px]:grid-cols-5 md:flex md:flex-nowrap md:items-center gap-1.5 md:gap-2'
+            }
+            aria-label="Navegación principal"
+          >
             <button
               type="button"
               onClick={() => handleSelectTab('CARGA')}
               className={tabClass('CARGA')}
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
-              <span>Carga &amp; Horas</span>
+              <span>
+                Carga<span className="hidden lg:inline"> &amp; Horas</span>
+              </span>
             </button>
 
             <button
@@ -197,7 +234,9 @@ const MainAppContent: React.FC = () => {
               className={tabClass('SOCIOS')}
             >
               <ListOrdered className="w-3.5 h-3.5 shrink-0" />
-              <span>Socios &amp; Calendario</span>
+              <span>
+                Socios<span className="hidden lg:inline"> &amp; Calendario</span>
+              </span>
             </button>
 
             <button
@@ -206,7 +245,9 @@ const MainAppContent: React.FC = () => {
               className={tabClass('CIERRE')}
             >
               <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-              <span>Cierre WhatsApp</span>
+              <span>
+                Cierre<span className="hidden lg:inline"> WhatsApp</span>
+              </span>
             </button>
 
             <button
@@ -215,7 +256,9 @@ const MainAppContent: React.FC = () => {
               className={tabClass('SEMANAL')}
             >
               <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Planilla Semanal</span>
+              <span>
+                <span className="hidden lg:inline">Planilla </span>Semanal
+              </span>
             </button>
 
             {isAdmin && (
@@ -306,6 +349,7 @@ const MainAppContent: React.FC = () => {
                 />
                 <PartnerRegistrationForm
                   onTargetDateChange={handleCargaTargetDateChange}
+                  onOpenHistoricalDate={handleOpenHistoricalDate}
                   hoursSync={hoursSync}
                   onHoursChanged={handleHoursChanged}
                 />
@@ -315,8 +359,8 @@ const MainAppContent: React.FC = () => {
 
             {effectiveTab === 'DASHBOARD' && (
               <div className="space-y-4">
-                <StatsDashboard />
-                <IndividualPerformance />
+                <StatsDashboard onLiveModeChange={setIsLiveTodayAllStats} />
+                {isLiveTodayAllStats && <IndividualPerformance />}
               </div>
             )}
 
@@ -353,9 +397,23 @@ const MainAppContent: React.FC = () => {
         )}
       </main>
 
+      {/* ACCESO RÁPIDO A ARRIBA CUANDO SE HACE SCROLL LARGO EN CELULAR */}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={resetScroll}
+          aria-label="Volver arriba a las pestañas"
+          title="Subir a las pestañas"
+          className="fixed right-3 bottom-4 z-30 min-h-[44px] min-w-[44px] px-3 py-2 rounded-full bg-neutral-900/90 hover:bg-black text-white text-xs font-black shadow-lg flex items-center justify-center gap-1 cursor-pointer transition-opacity"
+        >
+          <ArrowUp className="w-4 h-4 shrink-0" />
+          <span className="hidden sm:inline">Subir</span>
+        </button>
+      )}
+
       {/* FOOTER */}
       <footer className="border-t border-[#E2DBD0] bg-white/40 py-4 px-4 text-center text-[11px] sm:text-xs text-neutral-500">
-        Médicos Sin Fronteras Argentina • Sistema Interno de Captación 3.0 • F2F
+        Médicos Sin Fronteras Argentina • Sistema Interno de Captación 3.0 (v3.2) • F2F
       </footer>
     </div>
   );

@@ -321,11 +321,11 @@ const MoveDateModalContent: React.FC<MoveDateModalContentProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-100">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 bg-neutral-200 hover:bg-neutral-300 text-neutral-800 text-xs font-black rounded-xl cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-neutral-200 hover:bg-neutral-300 text-neutral-800 text-xs font-black rounded-xl cursor-pointer whitespace-nowrap"
           >
             Cancelar
           </button>
@@ -334,7 +334,7 @@ const MoveDateModalContent: React.FC<MoveDateModalContentProps> = ({
             type="button"
             onClick={handleConfirm}
             disabled={isSubmitting || !isValidTarget}
-            className="min-h-[44px] px-4 py-2 bg-[#D6001C] hover:bg-[#b80017] disabled:bg-neutral-300 disabled:text-neutral-500 text-white text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+            className="min-h-[44px] px-3.5 py-2 bg-[#D6001C] hover:bg-[#b80017] disabled:bg-neutral-300 disabled:text-neutral-500 text-white text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
           >
             <Check className="w-3.5 h-3.5 shrink-0" />
             <span>{isSubmitting ? 'Moviendo...' : 'Confirmar movimiento'}</span>

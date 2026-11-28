@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useWorkDay } from '../context/WorkDayContext';
 import { useAuth } from '../context/AuthContext';
 import {
+  calculateGoalProgress,
   downloadCsv,
   exportRangeStatsToCsv,
   formatBuenosAiresDate,
@@ -11,10 +12,11 @@ import {
   formatPoints,
 } from '../lib/stats';
 import { getPresetDateRange } from '../lib/dateUtils';
-import { StatsRangeResponse } from '../types/database';
+import { DAILY_TARGET_PPH, StatsRangeResponse } from '../types/database';
 import {
   AlertCircle,
   Award,
+  Ban,
   Calendar,
   Clock,
   CreditCard,
@@ -23,6 +25,7 @@ import {
   Filter,
   Landmark,
   Loader2,
+  Sparkles,
   Target,
   UserCheck,
   Users,
@@ -38,7 +41,11 @@ const PERIOD_OPTIONS: Array<{ id: PeriodFilter; label: string }> = [
   { id: 'custom', label: 'Rango personalizado' },
 ];
 
-export const StatsDashboard: React.FC = () => {
+export interface StatsDashboardProps {
+  onLiveModeChange?: (isLiveTodayAll: boolean) => void;
+}
+
+export const StatsDashboard: React.FC<StatsDashboardProps> = ({ onLiveModeChange }) => {
   const { stats, selectedDate, todayStr, getStatsByRange, loading } = useWorkDay();
   const { teamMembers, allProfiles } = useAuth();
 
@@ -75,6 +82,10 @@ export const StatsDashboard: React.FC = () => {
 
   const isLiveTodayAll = period === 'today' && selectedCollectorId === 'ALL';
   const queryKey = `${activeRange.startStr}::${activeRange.endStr}::${selectedCollectorId}`;
+
+  useEffect(() => {
+    onLiveModeChange?.(isLiveTodayAll);
+  }, [isLiveTodayAll, onLiveModeChange]);
 
   useEffect(() => {
     if (isLiveTodayAll || isInvertedCustomRange) return;
@@ -118,7 +129,7 @@ export const StatsDashboard: React.FC = () => {
   const inactiveMembersAlpha = useMemo(
     () =>
       allProfiles
-        .filter((m) => !m.is_active)
+        .filter((m) => !m.is_active && !/^e2e_(?:test|life)_/i.test(m.username))
         .sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')),
     [allProfiles]
   );
@@ -176,7 +187,7 @@ export const StatsDashboard: React.FC = () => {
     );
   }
 
-  // Resolver métricas unificadas (en vivo para Día actual + Todos, o desde getStatsByRange)
+  // Resolver métricas unificadas
   const display = (() => {
     if (isLiveTodayAll && stats) {
       return {
@@ -185,6 +196,8 @@ export const StatsDashboard: React.FC = () => {
         total_amount: stats.total_amount,
         total_hours: stats.total_hours,
         average_age: stats.average_age,
+        bajas_count: stats.bajas_count || 0,
+        bajas_points: stats.bajas_points || 0,
         declared_collectors: stats.declared_collectors,
         partners_per_collector: stats.averages.partners_per_collector,
         points_per_collector: stats.averages.points_per_collector,
@@ -206,6 +219,8 @@ export const StatsDashboard: React.FC = () => {
         total_amount: Number(s.total_amount || 0),
         total_hours: Number(s.total_hours || 0),
         average_age: s.average_age,
+        bajas_count: Number(s.bajas_count || 0),
+        bajas_points: Number(s.bajas_points || 0),
         declared_collectors: selectedCollectorId === 'ALL' ? activeInRange : 1,
         partners_per_collector:
           selectedCollectorId === 'ALL' && activeInRange > 0
@@ -250,6 +265,8 @@ export const StatsDashboard: React.FC = () => {
       total_amount: 0,
       total_hours: 0,
       average_age: null as number | null,
+      bajas_count: 0,
+      bajas_points: 0,
       declared_collectors: 0,
       partners_per_collector: null as number | null,
       points_per_collector: null as number | null,
@@ -266,6 +283,13 @@ export const StatsDashboard: React.FC = () => {
       },
     };
   })();
+
+  const goalStatus = calculateGoalProgress(
+    display.total_points,
+    display.total_hours,
+    DAILY_TARGET_PPH,
+    period === 'today' ? Math.max(1, display.declared_collectors) * 4 : 0
+  );
 
   const rangeDateBadge =
     activeRange.startStr === activeRange.endStr
@@ -304,7 +328,7 @@ export const StatsDashboard: React.FC = () => {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setPeriod(opt.id)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black border transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-[#D6001C] border-[#D6001C] text-white shadow-2xs'
                     : 'bg-[#F7F3EE]/80 border-[#E2DBD0] text-neutral-700 hover:bg-[#F7F3EE]'
@@ -420,7 +444,7 @@ export const StatsDashboard: React.FC = () => {
         )}
       </section>
 
-      {/* TARJETA HERO MSF RED - TOTAL DE PUNTOS */}
+      {/* TARJETA HERO MSF RED - TOTAL DE PUNTOS + ESTADO META 0,25 P/H */}
       <div className="rounded-2xl bg-gradient-to-br from-[#D6001C] via-[#c40019] to-[#990013] text-white p-4 sm:p-6 shadow-md shadow-red-500/15">
         <div className="flex items-center justify-between gap-2 opacity-90 mb-1 flex-wrap">
           <span className="text-[11px] sm:text-xs font-black uppercase tracking-widest flex items-center gap-1.5">
@@ -467,11 +491,45 @@ export const StatsDashboard: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* BARRA DE OBJETIVO 0,25 P/H */}
+        {goalStatus.effectiveHours > 0 && (
+          <div className="mt-3.5 pt-3 border-t border-white/20 flex items-center justify-between gap-2 flex-wrap text-xs">
+            <span className="font-bold opacity-95 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                Meta {formatNumber(DAILY_TARGET_PPH)} P/H (
+                {selectedCollectorId === 'ALL' ? 'Equipo juntos' : selectedCollectorLabel}):
+              </span>
+            </span>
+            <span
+              className={`font-black px-2.5 py-0.5 rounded-full text-[11px] ${
+                goalStatus.isMet ? 'bg-emerald-400 text-neutral-950' : 'bg-white/20 text-white'
+              }`}
+            >
+              {goalStatus.isMet
+                ? '¡Meta superada!'
+                : `Faltan ${formatPoints(goalStatus.missingPoints)} (obj: ${formatPoints(goalStatus.targetPoints)})`}
+            </span>
+          </div>
+        )}
       </div>
+
+      {/* AVISO SI HAY BAJAS / INVÁLIDAS DESCONTADAS */}
+      {display.bajas_count > 0 && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2 text-xs font-bold text-amber-950">
+          <Ban className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>
+            Se descontaron <strong>{display.bajas_count}</strong>{' '}
+            {display.bajas_count === 1 ? 'baja / inválida' : 'bajas / inválidas'} (
+            {formatPoints(display.bajas_points)}) de los totales netos mostrados arriba.
+          </span>
+        </div>
+      )}
 
       {/* MÉTRICAS CLAVE EN CUADRÍCULA */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs">
+        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs min-w-0">
           <div className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider mb-1 flex items-center gap-1">
             <Target className="w-3.5 h-3.5 text-neutral-400 shrink-0" /> Socios Totales
           </div>
@@ -485,7 +543,7 @@ export const StatsDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs">
+        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs min-w-0">
           <div className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider mb-1 flex items-center gap-1">
             <DollarSign className="w-3.5 h-3.5 text-neutral-400 shrink-0" /> Dinero Total
           </div>
@@ -500,7 +558,7 @@ export const StatsDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs">
+        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs min-w-0">
           <div className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider mb-1 flex items-center gap-1">
             <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" /> Horas Totales
           </div>
@@ -514,7 +572,7 @@ export const StatsDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs">
+        <div className="bg-white rounded-xl border border-[#E2DBD0] p-3 sm:p-3.5 shadow-2xs min-w-0">
           <div className="text-[10px] sm:text-[11px] font-bold text-neutral-500 uppercase tracking-wider mb-1 flex items-center gap-1">
             <UserCheck className="w-3.5 h-3.5 text-neutral-400 shrink-0" />{' '}
             {selectedCollectorId === 'ALL' ? 'Captadores' : 'Captador'}
@@ -540,7 +598,7 @@ export const StatsDashboard: React.FC = () => {
           {period === 'today' ? 'PROMEDIOS Y EDAD DE LA JORNADA' : 'PROMEDIOS Y EDAD DEL PERÍODO'}
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-sm">
-          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl">
+          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl min-w-0">
             <span className="text-[10px] sm:text-[11px] text-neutral-500 font-bold block uppercase">
               Edad Promedio:
             </span>
@@ -548,7 +606,7 @@ export const StatsDashboard: React.FC = () => {
               {display.average_age !== null ? `${formatNumber(display.average_age, 1)} años` : 'N/D'}
             </strong>
           </div>
-          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl">
+          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl min-w-0">
             <span className="text-[10px] sm:text-[11px] text-neutral-500 font-bold block uppercase">
               Socios / Hora:
             </span>
@@ -556,7 +614,7 @@ export const StatsDashboard: React.FC = () => {
               {formatNumber(display.partners_per_hour)}
             </strong>
           </div>
-          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl">
+          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl min-w-0">
             <span className="text-[10px] sm:text-[11px] text-neutral-500 font-bold block uppercase">
               Puntos / Hora:
             </span>
@@ -564,7 +622,7 @@ export const StatsDashboard: React.FC = () => {
               {formatNumber(display.points_per_hour)}
             </strong>
           </div>
-          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl">
+          <div className="p-2.5 sm:p-3 bg-[#F7F3EE] rounded-xl min-w-0">
             <span className="text-[10px] sm:text-[11px] text-neutral-500 font-bold block uppercase">
               Dinero / Hora:
             </span>
@@ -708,6 +766,7 @@ export const StatsDashboard: React.FC = () => {
                         <div className="text-[10px] text-neutral-500">
                           CC:{m.credito_count} • DB:{m.debito_count} • CBU:{m.cbu_count} • PRE:
                           {m.prepaga_count}
+                          {m.bajas_count ? ` • Bajas:${m.bajas_count}` : ''}
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-center font-bold">{formatHours(m.hours)}</td>

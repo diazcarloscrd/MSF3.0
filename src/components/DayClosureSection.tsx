@@ -22,6 +22,13 @@ import {
   Users,
 } from 'lucide-react';
 
+const NOTE_QUICK_TAGS = [
+  'Turno Mañana',
+  'Turno Tarde',
+  'Lluvia / Clima',
+  'Zona: ',
+] as const;
+
 export const DayClosureSection: React.FC = () => {
   const {
     stats,
@@ -60,6 +67,13 @@ export const DayClosureSection: React.FC = () => {
     notesDraft?.date === selectedDate
       ? notesDraft.value
       : dailySettingsNotes || dailyClosure?.notes || '';
+
+  const appendNoteTag = (tag: string) => {
+    const base = effectiveNotes.trim();
+    const separator = !base ? '' : base.endsWith(':') ? ' ' : ' • ';
+    const nextVal = base ? `${base}${separator}${tag}` : tag;
+    setNotesDraft({ date: selectedDate, value: nextVal });
+  };
 
   const attendanceItems = useMemo(() => {
     const sociosCountByUser = new Map<string, number>();
@@ -133,7 +147,8 @@ export const DayClosureSection: React.FC = () => {
     latestActivityByUserRef.current = activityByUser;
   }, [presentUserIds.length, activityByUser]);
 
-  const isDateHydrating = !hasInitialLoaded || loadedDate !== selectedDate || (loading && loadedDate !== selectedDate);
+  const isDateHydrating =
+    !hasInitialLoaded || loadedDate !== selectedDate || (loading && loadedDate !== selectedDate);
 
   if (!stats || isDateHydrating) {
     return (
@@ -450,7 +465,7 @@ export const DayClosureSection: React.FC = () => {
                     : `Marcar a ${item.name} como ${item.isPresent ? 'ausente' : 'presente'}`
                 }
                 onClick={() => handleToggleAttendance(item)}
-                className={`min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                className={`min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
                   item.isPresent
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-950 shadow-2xs'
                     : 'bg-white border-[#E2DBD0] text-neutral-600 hover:border-neutral-400'
@@ -482,15 +497,29 @@ export const DayClosureSection: React.FC = () => {
         </div>
       </section>
 
-      {/* SECCIÓN 2: OBSERVACIONES Y GUARDADO OFICIAL */}
+      {/* SECCIÓN 2: OBSERVACIONES (CON ETIQUETAS RÁPIDAS) Y GUARDADO OFICIAL */}
       <section className="bg-[#F7F3EE]/60 border border-[#E2DBD0] rounded-2xl p-3.5 sm:p-4 space-y-3">
         <div>
-          <label
-            htmlFor="daily-closure-notes"
-            className="block text-xs font-black text-neutral-900 uppercase tracking-wider mb-1.5"
-          >
-            Observaciones de la jornada
-          </label>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+            <label
+              htmlFor="daily-closure-notes"
+              className="block text-xs font-black text-neutral-900 uppercase tracking-wider"
+            >
+              Observaciones de la jornada
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {NOTE_QUICK_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => appendNoteTag(tag)}
+                  className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-[#E2DBD0] text-[10px] font-bold text-neutral-700 cursor-pointer"
+                >
+                  + {tag.trim()}
+                </button>
+              ))}
+            </div>
+          </div>
           <textarea
             id="daily-closure-notes"
             rows={2}
@@ -505,7 +534,7 @@ export const DayClosureSection: React.FC = () => {
           <button
             type="button"
             onClick={handleSaveOfficialClosure}
-            className="min-h-[44px] h-11 px-4 rounded-xl bg-[#D6001C] hover:bg-[#b80017] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer flex-1"
+            className="min-h-[44px] h-11 px-4 rounded-xl bg-[#D6001C] hover:bg-[#b80017] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer flex-1"
           >
             <Save className="w-4 h-4 shrink-0" />
             <span>
@@ -520,7 +549,7 @@ export const DayClosureSection: React.FC = () => {
           <button
             type="button"
             onClick={handleSaveNotesOnly}
-            className="min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-neutral-50 border border-[#E2DBD0] text-neutral-800 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-neutral-50 border border-[#E2DBD0] text-neutral-800 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <span>{isSavingNotes ? 'Guardando...' : 'Guardar solo observaciones'}</span>
           </button>
@@ -546,7 +575,7 @@ export const DayClosureSection: React.FC = () => {
         <button
           type="button"
           onClick={handleCopy}
-          className="min-h-[44px] h-11 px-4 rounded-xl border border-[#E2DBD0] hover:border-neutral-400 bg-[#F7F3EE]/80 hover:bg-[#F7F3EE] text-neutral-900 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
+          className="min-h-[46px] h-12 px-4 rounded-xl border border-[#E2DBD0] hover:border-neutral-400 bg-[#F7F3EE]/80 hover:bg-[#F7F3EE] text-neutral-900 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors active:scale-[0.99] cursor-pointer"
         >
           {copied ? (
             <>
@@ -564,7 +593,7 @@ export const DayClosureSection: React.FC = () => {
         <button
           type="button"
           onClick={handleWhatsAppShare}
-          className="min-h-[44px] h-11 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] cursor-pointer"
+          className="min-h-[46px] h-12 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-colors active:scale-[0.99] cursor-pointer"
         >
           <Share2 className="w-4 h-4 stroke-[2.5] shrink-0" />
           <span>Compartir por WhatsApp</span>

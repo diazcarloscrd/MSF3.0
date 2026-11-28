@@ -1,0 +1,20 @@
+{
+  "name": "MSF Argentina • Control de Jornada 3.0",
+  "short_name": "MSF Jornada",
+  "description": "Sistema colaborativo de registro de socios, horas, metas y cierre diario del equipo F2F de Médicos Sin Fronteras Argentina.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F3EE",
+  "theme_color": "#D6001C",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

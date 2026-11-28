@@ -1,5 +1,6 @@
 import {
   ClosureSummaryData,
+  DAILY_TARGET_PPH,
   HybridWeeklyRow,
   HybridWeeklySummary,
   MemberPerformance,
@@ -13,6 +14,71 @@ import {
 import { formatBuenosAiresDate, formatBuenosAiresDateTime } from './dateUtils';
 
 export { formatBuenosAiresDate, formatBuenosAiresDateTime };
+
+export function isPartnerActive(p: { status?: string | null }): boolean {
+  return !p.status || p.status === 'active';
+}
+
+export interface GoalProgress {
+  targetPph: number;
+  hours: number;
+  effectiveHours: number;
+  isProjectedHours: boolean;
+  targetPoints: number;
+  currentPoints: number;
+  currentPph: number | null;
+  progressPct: number;
+  missingPoints: number;
+  isMet: boolean;
+}
+
+export function calculateGoalProgress(
+  points: number,
+  hours: number,
+  targetPph = DAILY_TARGET_PPH,
+  fallbackProjectedHours = 0
+): GoalProgress {
+  const safePoints = Math.max(0, Number(points || 0));
+  const safeHours = Math.max(0, Number(hours || 0));
+  const safeFallback = Math.max(0, Number(fallbackProjectedHours || 0));
+  const isProjectedHours = safeHours <= 0 && safeFallback > 0;
+  const effectiveHours = safeHours > 0 ? safeHours : safeFallback;
+  const targetPoints = Number((effectiveHours * targetPph).toFixed(2));
+  const currentPph =
+    safeHours > 0
+      ? Math.round((safePoints / safeHours + Number.EPSILON) * 100) / 100
+      : null;
+
+  const missingPoints =
+    targetPoints > 0
+      ? Number(Math.max(0, targetPoints - safePoints).toFixed(2))
+      : 0;
+
+  const isMet =
+    effectiveHours > 0
+      ? safePoints + 0.0001 >= targetPoints
+      : safePoints > 0;
+
+  const progressPct =
+    targetPoints > 0
+      ? Math.min(100, Math.round((safePoints / targetPoints) * 100))
+      : safePoints > 0
+        ? 100
+        : 0;
+
+  return {
+    targetPph,
+    hours: safeHours,
+    effectiveHours,
+    isProjectedHours,
+    targetPoints,
+    currentPoints: Number(safePoints.toFixed(2)),
+    currentPph,
+    progressPct,
+    missingPoints,
+    isMet,
+  };
+}
 
 export function formatPesos(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || isNaN(amount)) return '$ 0,00';
@@ -63,30 +129,45 @@ export function calculateLiveDayStats(
   teamMembers: TeamMember[],
   workDate: string
 ): ClosureSummaryData {
-  const totalPartners = partners.length;
+  const activePartners = partners.filter(isPartnerActive);
+  const cancelledPartners = partners.filter((p) => !isPartnerActive(p));
+
+  const totalPartners = activePartners.length;
   const totalPoints = Number(
-    partners.reduce((sum, p) => sum + Number(p.points || 0), 0).toFixed(2)
+    activePartners.reduce((sum, p) => sum + Number(p.points || 0), 0).toFixed(2)
   );
   const totalAmount = Number(
-    partners
+    activePartners
       .reduce((sum, p) => sum + Number(p.contribution_amount || p.amount || 0), 0)
       .toFixed(2)
+  );
+  const bajasCount = cancelledPartners.length;
+  const bajasPoints = Number(
+    cancelledPartners.reduce((sum, p) => sum + Number(p.points || 0), 0).toFixed(2)
   );
   const totalHours = Number(
     shifts.reduce((sum, s) => sum + Number(s.hours_worked || 0), 0).toFixed(2)
   );
 
-  // Edad promedio total
-  const validAges = partners.filter((p) => p.age && p.age > 0).map((p) => Number(p.age));
+  // Edad promedio total (solo socios vigentes)
+  const validAges = activePartners
+    .filter((p) => p.age && p.age > 0)
+    .map((p) => Number(p.age));
   const averageAge =
     validAges.length > 0
       ? Number((validAges.reduce((sum, a) => sum + a, 0) / validAges.length).toFixed(1))
       : null;
 
-  const creditPartners = partners.filter((p) => isPaymentMethod(p, 'credit_card', 'credito'));
-  const debitPartners = partners.filter((p) => isPaymentMethod(p, 'debit_card', 'debito'));
-  const cbuPartners = partners.filter((p) => isPaymentMethod(p, 'bank_cbu', 'cbu'));
-  const prepaidPartners = partners.filter((p) =>
+  const creditPartners = activePartners.filter((p) =>
+    isPaymentMethod(p, 'credit_card', 'credito')
+  );
+  const debitPartners = activePartners.filter((p) =>
+    isPaymentMethod(p, 'debit_card', 'debito')
+  );
+  const cbuPartners = activePartners.filter((p) =>
+    isPaymentMethod(p, 'bank_cbu', 'cbu')
+  );
+  const prepaidPartners = activePartners.filter((p) =>
     isPaymentMethod(p, 'prepaid_wallet', 'prepaga')
   );
 
@@ -135,6 +216,14 @@ export function calculateLiveDayStats(
       totalPartners > 0 ? Number((totalPoints / totalPartners).toFixed(2)) : null,
   };
 
+  const matchesMember = (p: Partner, member: TeamMember): boolean => {
+    const hasIds = Boolean(p.team_member_id || p.created_by);
+    if (hasIds) {
+      return p.team_member_id === member.id || p.created_by === member.id;
+    }
+    return p.created_by_name?.toLowerCase() === member.display_name.toLowerCase();
+  };
+
   const team_performance: MemberPerformance[] = teamMembers
     .filter((m) => m.is_active)
     .map((member) => {
@@ -143,13 +232,9 @@ export function calculateLiveDayStats(
         return s.team_member_name?.toLowerCase() === member.display_name.toLowerCase();
       });
       const memberHours = Number(memberShift?.hours_worked || 0);
-      const memberPartners = partners.filter((p) => {
-        const hasIds = Boolean(p.team_member_id || p.created_by);
-        if (hasIds) {
-          return p.team_member_id === member.id || p.created_by === member.id;
-        }
-        return p.created_by_name?.toLowerCase() === member.display_name.toLowerCase();
-      });
+      const memberPartners = activePartners.filter((p) => matchesMember(p, member));
+      const memberCancelled = cancelledPartners.filter((p) => matchesMember(p, member));
+
       const memberPoints = Number(
         memberPartners.reduce((s, p) => s + Number(p.points || 0), 0).toFixed(2)
       );
@@ -157,6 +242,9 @@ export function calculateLiveDayStats(
         memberPartners
           .reduce((s, p) => s + Number(p.contribution_amount || p.amount || 0), 0)
           .toFixed(2)
+      );
+      const memberBajasPoints = Number(
+        memberCancelled.reduce((s, p) => s + Number(p.points || 0), 0).toFixed(2)
       );
 
       const memberAges = memberPartners
@@ -187,6 +275,8 @@ export function calculateLiveDayStats(
         prepaid_wallet_count: memberPartners.filter((p) =>
           isPaymentMethod(p, 'prepaid_wallet', 'prepaga')
         ).length,
+        bajas_count: memberCancelled.length,
+        bajas_points: memberBajasPoints,
         partners_per_hour:
           memberHours > 0 ? Number((memberPartners.length / memberHours).toFixed(2)) : null,
         points_per_hour:
@@ -205,6 +295,8 @@ export function calculateLiveDayStats(
     total_points: totalPoints,
     total_amount: totalAmount,
     average_age: averageAge,
+    bajas_count: bajasCount,
+    bajas_points: bajasPoints,
     breakdown,
     averages,
     team_performance,
@@ -243,6 +335,15 @@ export function generateWhatsAppReport(
     `Edad promedio de socios: ${
       summary.average_age !== null ? `${formatNumber(summary.average_age, 1)} años` : 'N/D'
     }`,
+  ];
+
+  if (summary.bajas_count && summary.bajas_count > 0) {
+    lines.push(
+      `Bajas / inválidas descontadas: ${summary.bajas_count} (${formatPoints(summary.bajas_points || 0)})`
+    );
+  }
+
+  lines.push(
     '',
     'MEDIOS DE CAPTACIÓN',
     `Tarjeta de crédito: ${summary.breakdown.credit_card.count} – ${formatPoints(summary.breakdown.credit_card.points)}`,
@@ -272,8 +373,8 @@ export function generateWhatsAppReport(
         : 'N/D'
     }`,
     '',
-    'RENDIMIENTO INDIVIDUAL',
-  ];
+    'RENDIMIENTO INDIVIDUAL'
+  );
 
   const presentSet = options.presentMemberIds
     ? new Set(options.presentMemberIds)
@@ -353,6 +454,7 @@ export interface CalculateHybridWeeklyParams {
     points: number;
     amount?: number;
     contribution_amount?: number;
+    status?: string | null;
   }>;
   weekHours: Array<{
     operational_date: string;
@@ -377,14 +479,25 @@ export function calculateHybridWeeklyData(
       return s.created_by_name?.toLowerCase() === member.display_name.toLowerCase();
     });
 
+    const activeMemberSocios = memberSocios.filter(isPartnerActive);
+    const cancelledMemberSocios = memberSocios.filter((s) => !isPartnerActive(s));
+
     const memberHoursRows = weekHours.filter((h) => h.user_id === member.id);
 
-    const livePartners = memberSocios.length;
-    const livePoints = Number(
+    const grossPoints = Number(
       memberSocios.reduce((acc, s) => acc + Number(s.points || 0), 0).toFixed(2)
     );
+    const detectedInvalidPoints = Number(
+      cancelledMemberSocios
+        .reduce((acc, s) => acc + Number(s.points || 0), 0)
+        .toFixed(2)
+    );
+    const detectedInvalidCount = cancelledMemberSocios.length;
+
+    const livePartners = activeMemberSocios.length;
+    const liveFinalPoints = Number((grossPoints - detectedInvalidPoints).toFixed(2));
     const liveAmount = Number(
-      memberSocios
+      activeMemberSocios
         .reduce((acc, s) => acc + Number(s.amount ?? s.contribution_amount ?? 0), 0)
         .toFixed(2)
     );
@@ -404,45 +517,51 @@ export function calculateHybridWeeklyData(
         member_id: member.id,
         member_name: member.display_name,
         status: 'live',
-        points_earned: livePoints,
-        invalid_and_cancellations: 0,
-        final_points: livePoints,
+        points_earned: grossPoints,
+        invalid_and_cancellations: detectedInvalidPoints,
+        final_points: liveFinalPoints,
         hours: liveHours,
         points_per_hour:
-          liveHours > 0 ? Number((livePoints / liveHours).toFixed(2)) : null,
+          liveHours > 0 ? Number((liveFinalPoints / liveHours).toFixed(2)) : null,
         total_amount: liveAmount,
         final_partners: livePartners,
         average_amount:
           livePartners > 0 ? Number((liveAmount / livePartners).toFixed(2)) : null,
-        live_points_earned: livePoints,
+        live_points_earned: grossPoints,
         live_hours: liveHours,
         live_total_amount: liveAmount,
         live_partners: livePartners,
+        detected_invalid_points: detectedInvalidPoints,
+        detected_invalid_count: detectedInvalidCount,
       };
     }
 
+    const savedInvalids = Number(savedReport.invalid_and_cancellations || 0);
     const isOutdated =
-      Math.abs(Number(savedReport.points_earned || 0) - livePoints) > 0.009 ||
+      Math.abs(Number(savedReport.points_earned || 0) - grossPoints) > 0.009 ||
       Math.abs(Number(savedReport.total_amount || 0) - liveAmount) > 0.009 ||
       Math.abs(Number(savedReport.hours || 0) - liveHours) > 0.009 ||
-      Number(savedReport.final_partners || 0) !== livePartners;
+      Number(savedReport.final_partners || 0) !== livePartners ||
+      (detectedInvalidPoints > 0 && savedInvalids + 0.009 < detectedInvalidPoints);
 
     return {
       member_id: member.id,
       member_name: member.display_name,
       status: isOutdated ? 'outdated' : 'confirmed',
       points_earned: Number(savedReport.points_earned || 0),
-      invalid_and_cancellations: Number(savedReport.invalid_and_cancellations || 0),
+      invalid_and_cancellations: savedInvalids,
       final_points: Number(savedReport.final_points || 0),
       hours: Number(savedReport.hours || 0),
       points_per_hour: savedReport.points_per_hour,
       total_amount: Number(savedReport.total_amount || 0),
       final_partners: Number(savedReport.final_partners || 0),
       average_amount: savedReport.average_amount,
-      live_points_earned: livePoints,
+      live_points_earned: grossPoints,
       live_hours: liveHours,
       live_total_amount: liveAmount,
       live_partners: livePartners,
+      detected_invalid_points: detectedInvalidPoints,
+      detected_invalid_count: detectedInvalidCount,
       saved_report: savedReport,
     };
   });
@@ -592,19 +711,31 @@ export function exportPartnersToCsv(partners: Partner[], _label?: string): strin
     'Medio de captación',
     'Puntos',
     'Hora de carga',
+    'Estado',
+    'Motivo',
   ];
 
-  const rows = partners.map((p) => [
-    formatBuenosAiresDate(p.operational_date),
-    p.created_by_name,
-    p.age,
-    formatNumber(p.contribution_amount || p.amount || 0),
-    p.payment_method_name ||
-      PAYMENT_METHOD_CONFIG[p.payment_type]?.label ||
-      p.payment_type,
-    formatNumber(p.points),
-    formatBuenosAiresDateTime(p.captured_at || p.created_at),
-  ]);
+  const rows = partners.map((p) => {
+    const statusLabel =
+      p.status === 'invalid'
+        ? 'Inválida'
+        : p.status === 'cancelled'
+          ? 'Baja'
+          : 'Vigente';
+    return [
+      formatBuenosAiresDate(p.operational_date),
+      p.created_by_name,
+      p.age,
+      formatNumber(p.contribution_amount || p.amount || 0),
+      p.payment_method_name ||
+        PAYMENT_METHOD_CONFIG[p.payment_type]?.label ||
+        p.payment_type,
+      formatNumber(p.points),
+      formatBuenosAiresDateTime(p.captured_at || p.created_at),
+      statusLabel,
+      p.status_reason || '',
+    ];
+  });
 
   return buildCsvContent(headers, rows, ';');
 }
