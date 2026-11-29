@@ -9,7 +9,6 @@ import {
   Check,
   WifiOff,
   CloudUpload,
-  Newspaper,
 } from 'lucide-react';
 
 export interface HeaderProps {
@@ -98,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut, onOpenNews }) =
           ) : null}
         </div>
 
-        {/* DERECHA: NOTICIAS & SPEECH, GUÍA/INSTRUCTIVO, USUARIO / SELECTOR ADMIN Y BOTÓN SALIR */}
+        {/* DERECHA: BOTONES EMOJI (NOTICIAS Y GUÍA), USUARIO / SELECTOR ADMIN Y BOTÓN SALIR */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
           {onOpenNews && (
             <button
@@ -106,38 +105,35 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut, onOpenNews }) =
               onClick={onOpenNews}
               title="Noticias oficiales de MSF y guía rápida de Speech"
               aria-label="Noticias MSF y Speech"
-              className="min-h-[44px] min-w-[44px] px-2 sm:px-3 bg-white hover:bg-red-50 text-neutral-800 hover:text-[#D6001C] text-[11px] sm:text-xs font-black rounded-xl border border-[#E2DBD0] hover:border-red-200 shadow-2xs flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+              className="w-11 h-11 min-h-[44px] min-w-[44px] bg-white hover:bg-red-50 rounded-xl border border-[#E2DBD0] hover:border-red-200 shadow-2xs flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             >
-              <Newspaper className="w-4 h-4 text-[#D6001C] shrink-0" />
-              <span className="hidden min-[460px]:inline">Noticias</span>
+              <span className="text-lg leading-none" aria-hidden="true">📰</span>
             </button>
           )}
 
-          {/* LIBRITO DEL INSTRUCTIVO CON ETIQUETA LEGIBLE EN MÓVIL */}
+          {/* BOTÓN EMOJI DEL INSTRUCTIVO */}
           <a
             href="/instructivo.html"
             target="_blank"
             rel="noopener noreferrer"
             title="Abrir Manual e Instructivo de Uso"
             aria-label="Instructivo de uso"
-            className="min-h-[44px] min-w-[44px] px-2 sm:px-3 bg-white hover:bg-neutral-100 text-neutral-800 text-[11px] sm:text-xs font-black rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] bg-white hover:bg-neutral-100 rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center justify-center transition-colors shrink-0"
           >
-            <span className="text-sm leading-none" aria-hidden="true">📘</span>
-            <span className="hidden min-[390px]:inline sm:hidden">Guía</span>
-            <span className="hidden sm:inline">Instructivo</span>
+            <span className="text-lg leading-none" aria-hidden="true">📘</span>
           </a>
 
           {/* SI ES ADMIN: SELECTOR DESPLEGABLE LIMPIO */}
           {isAdmin ? (
-            <div className="relative min-w-0" ref={dropdownRef}>
+            <div className="relative min-w-0 max-w-full" ref={dropdownRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className="min-h-[44px] min-w-[44px] px-2 sm:px-3 bg-white hover:bg-neutral-50 rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center gap-1 text-xs font-black text-neutral-900 cursor-pointer transition-colors"
+                className="min-h-[44px] max-w-full px-2 sm:px-3 bg-white hover:bg-neutral-50 rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center gap-1 text-xs font-black text-neutral-900 cursor-pointer transition-colors overflow-hidden"
                 title="Cambiar captador activo (Exclusivo Administrador)"
               >
                 <Shield className="w-3.5 h-3.5 text-[#D6001C] shrink-0" />
-                <span className="max-w-[64px] min-[390px]:max-w-[82px] sm:max-w-[160px] truncate">
+                <span className="max-w-[78px] min-[390px]:max-w-[96px] sm:max-w-[160px] truncate">
                   {currentMember?.display_name}
                 </span>
                 <ChevronDown
