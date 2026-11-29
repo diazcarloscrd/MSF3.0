@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useWorkDay } from '../context/WorkDayContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { DAILY_TARGET_PPH, HOUR_PRESETS } from '../types/database';
+import { DAILY_TARGET_PPH, HOUR_PRESETS, WEEKLY_TARGET_POINTS } from '../types/database';
 import {
   calculateGoalProgress,
+  calculateWeeklyGoalProgress,
   formatHours,
   formatNumber,
   formatPoints,
@@ -12,6 +13,8 @@ import {
 } from '../lib/stats';
 import {
   formatShortDate,
+  getISOWeekAndYear,
+  getISOWeekDateRange,
   getYesterdayDateString,
   isValidPastOrTodayDate,
 } from '../lib/dateUtils';
@@ -53,6 +56,7 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
     shifts,
     stats,
     todayStr,
+    weeklyReports,
   } = useWorkDay();
   const { currentMember } = useAuth();
 
@@ -60,6 +64,61 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
     targetDate && isValidPastOrTodayDate(targetDate, todayStr) ? targetDate : todayStr;
   const isTodayTarget = effectiveDate === todayStr;
   const yesterdayStr = getYesterdayDateString(todayStr);
+
+  // Semana ISO (Lunes a Domingo) correspondiente a la jornada de hoy en Buenos Aires
+  const currentIsoWeek = useMemo(() => {
+    const [y, m, d] = todayStr.split('-').map(Number);
+    if (!y || !m || !d) return { year: 2026, week: 46 };
+    return getISOWeekAndYear(new Date(Date.UTC(y, m - 1, d, 15, 0, 0)));
+  }, [todayStr]);
+
+  const currentWeekRange = useMemo(
+    () => getISOWeekDateRange(currentIsoWeek.year, currentIsoWeek.week),
+    [currentIsoWeek]
+  );
+
+  // Puntos acumulados del captador en los demás días de la semana ISO (excluyendo hoy, que se lee en vivo)
+  const [otherWeekDaysStats, setOtherWeekDaysStats] = useState<{
+    key: string;
+    activePoints: number;
+    cancelledPoints: number;
+  } | null>(null);
+
+  const weekFetchKey = `${currentMember?.id ?? 'none'}::${currentWeekRange.startStr}::${currentWeekRange.endStr}::${todayStr}`;
+
+  useEffect(() => {
+    if (!currentMember) return;
+    let cancelled = false;
+    supabase
+      .from('socios')
+      .select('operational_date, points, status')
+      .eq('created_by', currentMember.id)
+      .gte('operational_date', currentWeekRange.startStr)
+      .lte('operational_date', currentWeekRange.endStr)
+      .neq('operational_date', todayStr)
+      .then(({ data, error }) => {
+        if (cancelled || error || !data) return;
+        let activePts = 0;
+        let cancelledPts = 0;
+        for (const row of data) {
+          const pts = Number(row.points || 0);
+          if (isPartnerActive(row)) {
+            activePts += pts;
+          } else {
+            cancelledPts += pts;
+          }
+        }
+        setOtherWeekDaysStats({
+          key: weekFetchKey,
+          activePoints: Number(activePts.toFixed(2)),
+          cancelledPoints: Number(cancelledPts.toFixed(2)),
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentMember, currentWeekRange.startStr, currentWeekRange.endStr, todayStr, weekFetchKey]);
 
   // Horas de fechas pasadas para el captador activo
   const [pastHoursState, setPastHoursState] = useState<{
@@ -138,27 +197,60 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
   const [isSavingCollectors, setIsSavingCollectors] = useState<boolean>(false);
   const [controlError, setControlError] = useState<string | null>(null);
 
-  // Socios propios vigentes de hoy
-  const myActivePartners = partners.filter((p) => {
-    if (!currentMember || !isPartnerActive(p)) return false;
+  // Socios propios de hoy (vigentes y bajas/inválidas)
+  const myTodayPartners = partners.filter((p) => {
+    if (!currentMember) return false;
     if (p.created_by) return p.created_by === currentMember.id;
     return p.team_member_id === currentMember.id;
   });
+  const myActivePartners = myTodayPartners.filter(isPartnerActive);
+  const myCancelledPartnersToday = myTodayPartners.filter((p) => !isPartnerActive(p));
   const myPartnersCount = myActivePartners.length;
   const myPointsToday = Number(
     myActivePartners.reduce((sum, p) => sum + Number(p.points || 0), 0).toFixed(2)
+  );
+  const myCancelledPointsToday = Number(
+    myCancelledPartnersToday.reduce((sum, p) => sum + Number(p.points || 0), 0).toFixed(2)
   );
   const hasZeroHoursWithPartners = isTodayTarget && myHours === 0 && myPartnersCount > 0;
 
   const membersWithHours = shifts.filter((s) => Number(s.hours_worked) > 0).length;
 
-  // Progreso de Meta Diaria (0,25 P/H personal y equipo todos juntos)
+  // Puntos netos del captador en la semana ISO actual (Lun-Dom, descontando bajas/inválidas y planilla semanal)
+  const otherDaysActivePts =
+    otherWeekDaysStats?.key === weekFetchKey ? otherWeekDaysStats.activePoints : 0;
+  const otherDaysCancelledPts =
+    otherWeekDaysStats?.key === weekFetchKey ? otherWeekDaysStats.cancelledPoints : 0;
+  const detectedWeekInvalidPts = Number((otherDaysCancelledPts + myCancelledPointsToday).toFixed(2));
+  const mySavedWeeklyReport = useMemo(
+    () =>
+      weeklyReports.find(
+        (r) =>
+          Number(r.year) === currentIsoWeek.year &&
+          Number(r.week_number) === currentIsoWeek.week &&
+          r.member_id === currentMember?.id
+      ),
+    [weeklyReports, currentIsoWeek, currentMember]
+  );
+  const extraManualWeeklyDiscount = mySavedWeeklyReport
+    ? Math.max(
+        0,
+        Number(mySavedWeeklyReport.invalid_and_cancellations || 0) - detectedWeekInvalidPts
+      )
+    : 0;
+  const myNetWeeklyPoints = Math.max(
+    0,
+    Number((otherDaysActivePts + myPointsToday - extraManualWeeklyDiscount).toFixed(2))
+  );
+
+  // Progreso de Metas: Diaria (0,25 P/H), Semanal (5 pts) y resumen del Equipo hoy
   const myGoal = calculateGoalProgress(
     myPointsToday,
     myHours,
     DAILY_TARGET_PPH,
     4
   );
+  const myWeeklyGoal = calculateWeeklyGoalProgress(myNetWeeklyPoints, WEEKLY_TARGET_POINTS);
   const teamGoal = calculateGoalProgress(
     stats?.total_points || 0,
     stats?.total_hours || 0,
@@ -459,14 +551,14 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
         </div>
       </div>
 
-      {/* PANEL EN VIVO DE META DIARIA (0,25 P/H PERSONAL Y EQUIPO TODOS JUNTOS) */}
+      {/* PANEL EN VIVO DE METAS: RITMO DIARIO (0,25 P/H), META SEMANAL (5 PTS) Y RESUMEN EQUIPO */}
       {isTodayTarget && stats && (
         <div className="bg-white rounded-2xl border border-[#E2DBD0] p-3.5 sm:p-4 shadow-2xs space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
               <Target className="w-4 h-4 text-[#D6001C] shrink-0" />
               <span className="text-[11px] font-black uppercase tracking-wider text-neutral-900">
-                META DIARIA: {formatNumber(DAILY_TARGET_PPH)} P/H
+                TUS METAS: {formatNumber(DAILY_TARGET_PPH)} P/H · {WEEKLY_TARGET_POINTS} PTS/SEM
               </span>
             </div>
             <span className="text-[11px] font-bold text-neutral-500">
@@ -476,11 +568,11 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* MI META PERSONAL */}
+            {/* MI RITMO DIARIO (0,25 P/H) */}
             <div className="p-2.5 rounded-xl bg-[#F7F3EE]/70 border border-[#E2DBD0] space-y-1.5">
               <div className="flex items-center justify-between gap-1 text-[11px]">
                 <span className="font-black text-neutral-800 truncate">
-                  Tu ritmo ({currentMember?.display_name})
+                  Tu ritmo de hoy ({currentMember?.display_name})
                 </span>
                 <span
                   className={`font-black px-2 py-0.5 rounded-full text-[10px] shrink-0 ${
@@ -506,7 +598,7 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
                 <span>
                   {myGoal.isMet ? (
                     <span className="text-emerald-700 inline-flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 shrink-0" /> ¡Objetivo personal superado!
+                      <Sparkles className="w-3 h-3 shrink-0" /> ¡Objetivo diario superado!
                     </span>
                   ) : (
                     `Faltan ${formatPoints(myGoal.missingPoints)} para 0,25 P/H`
@@ -518,47 +610,66 @@ export const DayTopControls: React.FC<DayTopControlsProps> = ({
               </div>
             </div>
 
-            {/* META DEL EQUIPO TODOS JUNTOS */}
+            {/* TU META SEMANAL (5 PUNTOS LUN-DOM) */}
             <div className="p-2.5 rounded-xl bg-[#F7F3EE]/70 border border-[#E2DBD0] space-y-1.5">
               <div className="flex items-center justify-between gap-1 text-[11px]">
-                <span className="font-black text-neutral-800">Equipo (Todos juntos)</span>
+                <span className="font-black text-neutral-800 truncate">Tu meta semanal</span>
                 <span
                   className={`font-black px-2 py-0.5 rounded-full text-[10px] shrink-0 ${
-                    teamGoal.isMet
+                    myWeeklyGoal.isMet
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-white text-neutral-700 border border-[#E2DBD0]'
                   }`}
                 >
-                  {teamGoal.currentPph !== null
-                    ? `${formatNumber(teamGoal.currentPph)} P/H`
-                    : `${formatPoints(teamGoal.currentPoints)} / ${formatPoints(teamGoal.targetPoints)}`}
+                  {formatPoints(myWeeklyGoal.currentPoints)} / {formatPoints(myWeeklyGoal.targetPoints)}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-neutral-200 overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    teamGoal.isMet ? 'bg-emerald-600' : 'bg-[#D6001C]'
+                    myWeeklyGoal.isMet ? 'bg-emerald-600' : 'bg-[#D6001C]'
                   }`}
-                  style={{ width: `${teamGoal.progressPct}%` }}
+                  style={{ width: `${myWeeklyGoal.progressPct}%` }}
                 />
               </div>
               <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-neutral-600">
                 <span>
-                  {teamGoal.isMet ? (
+                  {myWeeklyGoal.isMet ? (
                     <span className="text-emerald-700 inline-flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 shrink-0" /> ¡Meta grupal alcanzada!
+                      <Sparkles className="w-3 h-3 shrink-0" /> ¡Meta semanal de 5 pts alcanzada!
                     </span>
                   ) : (
-                    `Faltan ${formatPoints(teamGoal.missingPoints)} (${formatPoints(teamGoal.currentPoints)} / ${formatPoints(teamGoal.targetPoints)})`
+                    `Faltan ${formatPoints(myWeeklyGoal.missingPoints)} para ${formatPoints(myWeeklyGoal.targetPoints)}`
                   )}
                 </span>
-                {teamGoal.isProjectedHours && (
-                  <span className="text-neutral-400 shrink-0">
-                    proy. {declared}×4h
-                  </span>
-                )}
+                <span className="text-neutral-400 shrink-0">
+                  Sem. {currentIsoWeek.week} · Lun–Dom
+                </span>
               </div>
             </div>
+          </div>
+
+          {/* LÍNEA COMPACTA DEL P/H DEL EQUIPO HOY */}
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#E2DBD0]/70 text-[11px]">
+            <span className="font-bold text-neutral-600">
+              Equipo hoy:{' '}
+              <strong className="text-neutral-900">{formatPoints(stats.total_points)}</strong> ·{' '}
+              <strong className="text-neutral-900">{formatHours(stats.total_hours)}</strong> · P/H{' '}
+              <strong className={teamGoal.isMet ? 'text-emerald-700' : 'text-[#D6001C]'}>
+                {formatNumber(stats.averages.points_per_hour)}
+              </strong>
+            </span>
+            <span
+              className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                teamGoal.isMet
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-[#F7F3EE] text-neutral-600 border border-[#E2DBD0]'
+              }`}
+            >
+              {teamGoal.isMet
+                ? 'Meta equipo 0,25 ✓'
+                : `Faltan ${formatPoints(teamGoal.missingPoints)} para 0,25 P/H`}
+            </span>
           </div>
         </div>
       )}

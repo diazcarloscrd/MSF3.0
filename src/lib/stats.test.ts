@@ -4,6 +4,7 @@ import {
   calculateGoalProgress,
   calculateHybridWeeklyData,
   calculateLiveDayStats,
+  calculateWeeklyGoalProgress,
   enrichRangeStats,
   escapeCsvCell,
   exportPartnersToCsv,
@@ -466,5 +467,110 @@ describe('MSF 3.0 - Motor Estadístico, Formato es-AR, Híbrido Semanal y CSV', 
 
     const csvWithStatus = exportPartnersToCsv(partnersWithBaja);
     expect(csvWithStatus).toContain('Inválida;Error en tarjeta / rechazo');
+  });
+
+  it('v3.2: calcula Tu meta semanal (5 pts) y valida integridad exacta de todos los promedios', () => {
+    const midWeek = calculateWeeklyGoalProgress(2.7, 5);
+    expect(midWeek.currentPoints).toBe(2.7);
+    expect(midWeek.targetPoints).toBe(5);
+    expect(midWeek.missingPoints).toBe(2.3);
+    expect(midWeek.progressPct).toBe(54);
+    expect(midWeek.isMet).toBe(false);
+
+    const metWeek = calculateWeeklyGoalProgress(5.2, 5);
+    expect(metWeek.missingPoints).toBe(0);
+    expect(metWeek.progressPct).toBe(100);
+    expect(metWeek.isMet).toBe(true);
+
+    // Verificación exhaustiva de promedios con los 4 medios de captación (1.0 + 0.7 + 0.6 + 0.4 = 2.7 pts)
+    const samplePartners: Partner[] = [
+      {
+        id: 'a1',
+        operational_date: '2026-11-30',
+        team_member_id: '1',
+        created_by: '1',
+        created_by_name: 'Ariel',
+        sequence_number: 1,
+        payment_type: 'credit_card',
+        points: 1.0,
+        age: 30,
+        contribution_amount: 12000,
+        contribution_frequency: 'monthly',
+        captured_at: '2026-11-30T14:00:00.000Z',
+        status: 'active',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'a2',
+        operational_date: '2026-11-30',
+        team_member_id: '1',
+        created_by: '1',
+        created_by_name: 'Ariel',
+        sequence_number: 2,
+        payment_type: 'debit_card',
+        points: 0.7,
+        age: 40,
+        contribution_amount: 15000,
+        contribution_frequency: 'monthly',
+        captured_at: '2026-11-30T15:00:00.000Z',
+        status: 'active',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'a3',
+        operational_date: '2026-11-30',
+        team_member_id: '2',
+        created_by: '2',
+        created_by_name: 'Lucia',
+        sequence_number: 3,
+        payment_type: 'bank_cbu',
+        points: 0.6,
+        age: 50,
+        contribution_amount: 18000,
+        contribution_frequency: 'monthly',
+        captured_at: '2026-11-30T16:00:00.000Z',
+        status: 'active',
+        created_at: '',
+        updated_at: '',
+      },
+      {
+        id: 'a4',
+        operational_date: '2026-11-30',
+        team_member_id: '2',
+        created_by: '2',
+        created_by_name: 'Lucia',
+        sequence_number: 4,
+        payment_type: 'prepaid_wallet',
+        points: 0.4,
+        age: 20,
+        contribution_amount: 7000,
+        contribution_frequency: 'monthly',
+        captured_at: '2026-11-30T17:00:00.000Z',
+        status: 'active',
+        created_at: '',
+        updated_at: '',
+      },
+    ];
+    const sampleShifts: ShiftAssignment[] = [
+      { id: 'sh1', operational_date: '2026-11-30', team_member_id: '1', hours_worked: 4, is_present: true, declared_at: '', created_at: '', updated_at: '' },
+      { id: 'sh2', operational_date: '2026-11-30', team_member_id: '2', hours_worked: 4, is_present: true, declared_at: '', created_at: '', updated_at: '' },
+    ];
+    const stats = calculateLiveDayStats(2, samplePartners, sampleShifts, mockTeamMembers, '2026-11-30');
+    expect(stats.total_partners).toBe(4);
+    expect(stats.total_points).toBe(2.7);
+    expect(stats.total_amount).toBe(52000);
+    expect(stats.total_hours).toBe(8);
+    expect(stats.average_age).toBe(35);
+    expect(stats.averages.partners_per_collector).toBe(2);
+    expect(stats.averages.points_per_collector).toBe(1.35);
+    expect(stats.averages.amount_per_collector).toBe(26000);
+    expect(stats.averages.hours_per_collector).toBe(4);
+    expect(stats.averages.partners_per_hour).toBe(0.5);
+    expect(stats.averages.points_per_hour).toBe(0.34);
+    expect(stats.averages.amount_per_hour).toBe(6500);
+    expect(stats.averages.amount_per_partner).toBe(13000);
+    expect(stats.averages.points_per_partner).toBe(0.68);
   });
 });

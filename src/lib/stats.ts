@@ -9,6 +9,7 @@ import {
   ShiftAssignment,
   StatsRangeResponse,
   TeamMember,
+  WEEKLY_TARGET_POINTS,
   WeeklyMemberReport,
 } from '../types/database';
 import { formatBuenosAiresDate, formatBuenosAiresDateTime } from './dateUtils';
@@ -74,6 +75,34 @@ export function calculateGoalProgress(
     targetPoints,
     currentPoints: Number(safePoints.toFixed(2)),
     currentPph,
+    progressPct,
+    missingPoints,
+    isMet,
+  };
+}
+
+export interface WeeklyGoalProgress {
+  targetPoints: number;
+  currentPoints: number;
+  progressPct: number;
+  missingPoints: number;
+  isMet: boolean;
+}
+
+export function calculateWeeklyGoalProgress(
+  points: number,
+  targetPoints = WEEKLY_TARGET_POINTS
+): WeeklyGoalProgress {
+  const safeTarget = Math.max(0.01, Number(targetPoints || WEEKLY_TARGET_POINTS));
+  const safePoints = Math.max(0, Number(points || 0));
+  const roundedPoints = Number(safePoints.toFixed(2));
+  const missingPoints = Number(Math.max(0, safeTarget - roundedPoints).toFixed(2));
+  const isMet = roundedPoints + 0.0001 >= safeTarget;
+  const progressPct = Math.min(100, Math.round((roundedPoints / safeTarget) * 100));
+
+  return {
+    targetPoints: Number(safeTarget.toFixed(2)),
+    currentPoints: roundedPoints,
     progressPct,
     missingPoints,
     isMet,

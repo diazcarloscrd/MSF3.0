@@ -8,6 +8,7 @@ export const MIN_CONTRIBUTION_AMOUNT = 7000;
 export const SUGGESTED_AMOUNTS = [12000, 15000, 18000] as const;
 export const HIGH_AMOUNT_WARNING_THRESHOLD = 100000;
 export const DAILY_TARGET_PPH = 0.25;
+export const WEEKLY_TARGET_POINTS = 5;
 export const HOUR_PRESETS = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5] as const;
 
 export const SOCIO_CANCELLATION_REASONS = [
