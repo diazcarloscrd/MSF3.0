@@ -13,6 +13,7 @@ import { DayClosureSection } from './components/DayClosureSection';
 import { WeeklyClosingSection } from './components/WeeklyClosingSection';
 import { TeamManagementSection } from './components/TeamManagementSection';
 import { AuditLogSection } from './components/AuditLogSection';
+import { MsfNewsAndSpeechModal } from './components/MsfNewsAndSpeechModal';
 import { formatBuenosAiresDate } from './lib/stats';
 import { isValidPastOrTodayDate } from './lib/dateUtils';
 import {
@@ -52,6 +53,7 @@ const MainAppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>('CARGA');
   const [isLiveTodayAllStats, setIsLiveTodayAllStats] = useState<boolean>(true);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
+  const [newsOpen, setNewsOpen] = useState<boolean>(false);
   const [cargaDateState, setCargaDateState] = useState<{
     memberId: string;
     date: string;
@@ -165,8 +167,12 @@ const MainAppContent: React.FC = () => {
   if (authLoading) {
     return (
       <div className="min-h-screen w-full min-w-0 overflow-x-clip bg-[#F7F3EE] flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-2xl bg-[#D6001C] text-white font-black text-base tracking-tighter flex items-center justify-center shadow-md mb-3 animate-pulse">
-          MSF
+        <div className="w-14 h-14 rounded-2xl bg-white border border-[#E2DBD0] p-1.5 flex items-center justify-center shadow-md mb-3 animate-pulse overflow-hidden">
+          <img
+            src="/msf-logo.jpg"
+            alt="Médicos Sin Fronteras"
+            className="w-full h-full object-contain"
+          />
         </div>
         <p className="text-xs font-bold text-neutral-500">Verificando sesión...</p>
       </div>
@@ -190,7 +196,9 @@ const MainAppContent: React.FC = () => {
       {/* SOLO EL HEADER ULTRA COMPACTO (~52px) ES STICKY: NUNCA TAPA CONTROLES NI TECLADO EN MÓVIL */}
       <div className="sticky top-0 z-40 bg-[#F7F3EE]/95 backdrop-blur-md shadow-2xs">
         <Header
+          onOpenNews={() => setNewsOpen(true)}
           onBeforeSignOut={() => {
+            setNewsOpen(false);
             setCargaDateState(null);
             setActiveTab('CARGA');
           }}
@@ -411,9 +419,12 @@ const MainAppContent: React.FC = () => {
         </button>
       )}
 
+      {/* MODAL DE NOTICIAS OFICIALES MSF & GUÍA DE SPEECH */}
+      <MsfNewsAndSpeechModal isOpen={newsOpen} onClose={() => setNewsOpen(false)} />
+
       {/* FOOTER */}
       <footer className="border-t border-[#E2DBD0] bg-white/40 py-4 px-4 text-center text-[11px] sm:text-xs text-neutral-500">
-        Médicos Sin Fronteras Argentina • Sistema Interno de Captación 3.0 (v3.2) • F2F
+        Médicos Sin Fronteras Argentina • Sistema Interno de Captación 3.0 (v3.3 Staging) • F2F
       </footer>
     </div>
   );

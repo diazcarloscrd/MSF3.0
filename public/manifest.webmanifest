@@ -11,10 +11,16 @@
   "lang": "es-AR",
   "icons": [
     {
+      "src": "/msf-logo.jpg",
+      "sizes": "445x445",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

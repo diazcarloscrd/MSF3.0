@@ -1,13 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkDay } from '../context/WorkDayContext';
-import { LogOut, Shield, UserCheck, ChevronDown, Check, WifiOff, CloudUpload } from 'lucide-react';
+import {
+  LogOut,
+  Shield,
+  UserCheck,
+  ChevronDown,
+  Check,
+  WifiOff,
+  CloudUpload,
+  Newspaper,
+} from 'lucide-react';
 
 export interface HeaderProps {
   onBeforeSignOut?: () => void;
+  onOpenNews?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
+export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut, onOpenNews }) => {
   const {
     currentMember,
     teamMembers,
@@ -40,11 +50,11 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
 
   return (
     <header className="border-b border-[#E2DBD0]/80">
-      <div className="max-w-4xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 min-w-0">
-        {/* IZQUIERDA: LOGO MSF + ESTADO DE CONEXIÓN COMPACTO */}
+      <div className="max-w-4xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+        {/* IZQUIERDA: LOGO OFICIAL MSF + ESTADO DE CONEXIÓN COMPACTO */}
         <div className="flex items-center gap-1.5 shrink-0">
           <div
-            className="min-h-[44px] px-2.5 sm:px-3 rounded-xl bg-[#D6001C] flex items-center justify-center gap-1.5 text-white font-black text-xs tracking-tighter shadow-xs shrink-0 select-none"
+            className="min-h-[44px] px-2 sm:px-2.5 rounded-xl bg-white border border-[#E2DBD0] flex items-center justify-center gap-1.5 shadow-2xs shrink-0 select-none"
             title={
               !isConnected
                 ? 'Sin señal — los socios y horas se guardan en cola offline'
@@ -53,34 +63,54 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
                   : 'Médicos Sin Fronteras Argentina • Conectado en línea'
             }
           >
-            <span>MSF</span>
+            <img
+              src="/msf-logo.jpg"
+              alt="Médicos Sin Fronteras"
+              className="w-7 h-7 object-contain shrink-0"
+            />
+            <span className="hidden min-[520px]:inline font-black text-xs tracking-tight text-neutral-900">
+              MSF
+            </span>
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 !isConnected
-                  ? 'bg-amber-300 animate-pulse'
+                  ? 'bg-amber-500 animate-pulse'
                   : totalPending > 0
-                    ? 'bg-amber-200 animate-bounce'
-                    : 'bg-emerald-300'
+                    ? 'bg-amber-400 animate-bounce'
+                    : 'bg-emerald-500'
               }`}
               aria-hidden="true"
             />
           </div>
 
           {!isConnected ? (
-            <span className="hidden min-[420px]:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 border border-amber-300 text-[10px] font-black text-amber-900">
+            <span className="hidden min-[460px]:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 border border-amber-300 text-[10px] font-black text-amber-900">
               <WifiOff className="w-3 h-3 shrink-0" />
               <span>Offline</span>
             </span>
           ) : totalPending > 0 ? (
-            <span className="hidden min-[420px]:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[10px] font-black text-amber-900">
+            <span className="hidden min-[460px]:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[10px] font-black text-amber-900">
               <CloudUpload className="w-3 h-3 shrink-0" />
               <span>{totalPending} pend.</span>
             </span>
           ) : null}
         </div>
 
-        {/* DERECHA: GUÍA/INSTRUCTIVO, USUARIO / SELECTOR ADMIN Y BOTÓN SALIR */}
-        <div className="flex items-center justify-end gap-2 min-w-0">
+        {/* DERECHA: NOTICIAS & SPEECH, GUÍA/INSTRUCTIVO, USUARIO / SELECTOR ADMIN Y BOTÓN SALIR */}
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
+          {onOpenNews && (
+            <button
+              type="button"
+              onClick={onOpenNews}
+              title="Noticias oficiales de MSF y guía rápida de Speech"
+              aria-label="Noticias MSF y Speech"
+              className="min-h-[44px] min-w-[44px] px-2 sm:px-3 bg-white hover:bg-red-50 text-neutral-800 hover:text-[#D6001C] text-[11px] sm:text-xs font-black rounded-xl border border-[#E2DBD0] hover:border-red-200 shadow-2xs flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+            >
+              <Newspaper className="w-4 h-4 text-[#D6001C] shrink-0" />
+              <span className="hidden min-[460px]:inline">Noticias</span>
+            </button>
+          )}
+
           {/* LIBRITO DEL INSTRUCTIVO CON ETIQUETA LEGIBLE EN MÓVIL */}
           <a
             href="/instructivo.html"
@@ -88,10 +118,10 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
             rel="noopener noreferrer"
             title="Abrir Manual e Instructivo de Uso"
             aria-label="Instructivo de uso"
-            className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 bg-white hover:bg-neutral-100 text-neutral-800 text-[11px] sm:text-xs font-black rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0"
+            className="min-h-[44px] min-w-[44px] px-2 sm:px-3 bg-white hover:bg-neutral-100 text-neutral-800 text-[11px] sm:text-xs font-black rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center justify-center gap-1 transition-colors shrink-0"
           >
             <span className="text-sm leading-none" aria-hidden="true">📘</span>
-            <span className="inline sm:hidden">Guía</span>
+            <span className="hidden min-[390px]:inline sm:hidden">Guía</span>
             <span className="hidden sm:inline">Instructivo</span>
           </a>
 
@@ -101,11 +131,11 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut }) => {
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 bg-white hover:bg-neutral-50 rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center gap-1.5 text-xs font-black text-neutral-900 cursor-pointer transition-colors"
+                className="min-h-[44px] min-w-[44px] px-2 sm:px-3 bg-white hover:bg-neutral-50 rounded-xl border border-[#E2DBD0] shadow-2xs flex items-center gap-1 text-xs font-black text-neutral-900 cursor-pointer transition-colors"
                 title="Cambiar captador activo (Exclusivo Administrador)"
               >
                 <Shield className="w-3.5 h-3.5 text-[#D6001C] shrink-0" />
-                <span className="max-w-[72px] min-[390px]:max-w-[92px] sm:max-w-[160px] truncate">
+                <span className="max-w-[64px] min-[390px]:max-w-[82px] sm:max-w-[160px] truncate">
                   {currentMember?.display_name}
                 </span>
                 <ChevronDown

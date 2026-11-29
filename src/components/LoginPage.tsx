@@ -56,8 +56,12 @@ export const LoginPage: React.FC = () => {
         <div className="bg-white rounded-3xl border border-[#E2DBD0] shadow-xl p-6 sm:p-8">
           {/* LOGO Y TÍTULO */}
           <div className="text-center mb-5">
-            <div className="w-14 h-14 rounded-2xl bg-[#D6001C] text-white font-black text-xl tracking-tighter flex items-center justify-center mx-auto mb-3 shadow-md shadow-red-500/20">
-              MSF
+            <div className="w-16 h-16 rounded-2xl bg-white border border-[#E2DBD0] flex items-center justify-center mx-auto mb-3 shadow-md overflow-hidden p-1">
+              <img
+                src="/msf-logo.jpg"
+                alt="Logo Médicos Sin Fronteras"
+                className="w-full h-full object-contain"
+              />
             </div>
             <h1 className="text-lg sm:text-xl font-black text-neutral-900 tracking-tight">
               MÉDICOS SIN FRONTERAS
