@@ -112,6 +112,26 @@ function parseXml(xml: string, limit = 15): ParsedItem[] {
   return items.slice(0, limit);
 }
 
+async function fetchRssWithRetry(): Promise<Response | null> {
+  const headers = {
+    'User-Agent': 'MSF-Argentina-Jornada-App/3.3',
+    Accept: 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+  };
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(MSF_RSS_URL, { headers });
+      if (response.ok) return response;
+    } catch {
+      // Reintentar una vez ante error transitorio de red / cold start
+    }
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  }
+  return null;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== 'GET') {
     res.statusCode = 405;
@@ -121,14 +141,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   try {
-    const response = await fetch(MSF_RSS_URL, {
-      headers: {
-        'User-Agent': 'MSF-Argentina-Jornada-App/3.3',
-        Accept: 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
-      },
-    });
+    const response = await fetchRssWithRetry();
 
-    if (!response.ok) {
+    if (!response) {
       res.statusCode = 502;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify({ error: 'No se pudo obtener el feed oficial de MSF.' }));

@@ -424,7 +424,7 @@ const MainAppContent: React.FC = () => {
 
       {/* FOOTER */}
       <footer className="border-t border-[#E2DBD0] bg-white/40 py-4 px-4 text-center text-[11px] sm:text-xs text-neutral-500">
-        Médicos Sin Fronteras Argentina • Sistema Interno de Captación 3.0 (v3.3 Staging) • F2F
+        Médicos Sin Fronteras Argentina • Sistema Interno de Captación 3.0 (v3.3) • F2F
       </footer>
     </div>
   );

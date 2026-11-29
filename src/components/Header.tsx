@@ -51,17 +51,11 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut, onOpenNews }) =
   return (
     <header className="border-b border-[#E2DBD0]/80">
       <div className="max-w-4xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
-        {/* IZQUIERDA: LOGO OFICIAL MSF + ESTADO DE CONEXIÓN COMPACTO */}
+        {/* IZQUIERDA: LOGO OFICIAL MSF + PUNTO DE CONEXIÓN AFUERA DEL RECUADRO */}
         <div className="flex items-center gap-1.5 shrink-0">
           <div
             className="min-h-[44px] px-2 sm:px-2.5 rounded-xl bg-white border border-[#E2DBD0] flex items-center justify-center gap-1.5 shadow-2xs shrink-0 select-none"
-            title={
-              !isConnected
-                ? 'Sin señal — los socios y horas se guardan en cola offline'
-                : totalPending > 0
-                  ? `${totalPending} registro(s) pendiente(s) de sincronizar`
-                  : 'Médicos Sin Fronteras Argentina • Conectado en línea'
-            }
+            title="Médicos Sin Fronteras Argentina"
           >
             <img
               src="/msf-logo.jpg"
@@ -71,17 +65,25 @@ export const Header: React.FC<HeaderProps> = ({ onBeforeSignOut, onOpenNews }) =
             <span className="hidden min-[520px]:inline font-black text-xs tracking-tight text-neutral-900">
               MSF
             </span>
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                !isConnected
-                  ? 'bg-amber-500 animate-pulse'
-                  : totalPending > 0
-                    ? 'bg-amber-400 animate-bounce'
-                    : 'bg-emerald-500'
-              }`}
-              aria-hidden="true"
-            />
           </div>
+
+          <span
+            className={`w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-[#F7F3EE] ${
+              !isConnected
+                ? 'bg-amber-500 animate-pulse'
+                : totalPending > 0
+                  ? 'bg-amber-400 animate-bounce'
+                  : 'bg-emerald-500'
+            }`}
+            title={
+              !isConnected
+                ? 'Sin señal — los socios y horas se guardan en cola offline'
+                : totalPending > 0
+                  ? `${totalPending} registro(s) pendiente(s) de sincronizar`
+                  : 'Conectado en línea'
+            }
+            aria-label={!isConnected ? 'Sin conexión' : 'Conectado en línea'}
+          />
 
           {!isConnected ? (
             <span className="hidden min-[460px]:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 border border-amber-300 text-[10px] font-black text-amber-900">
