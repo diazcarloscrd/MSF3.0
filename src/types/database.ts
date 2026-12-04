@@ -4,7 +4,7 @@ export type PaymentMethodType = 'credit_card' | 'debit_card' | 'bank_cbu' | 'pre
 export type DbPaymentMethodId = 'credito' | 'debito' | 'cbu' | 'prepaga';
 export type SocioStatus = 'active' | 'invalid' | 'cancelled';
 
-export const MIN_CONTRIBUTION_AMOUNT = 7000;
+export const MIN_CONTRIBUTION_AMOUNT = 5000;
 export const SUGGESTED_AMOUNTS = [12000, 15000, 18000] as const;
 export const HIGH_AMOUNT_WARNING_THRESHOLD = 100000;
 export const DAILY_TARGET_PPH = 0.25;

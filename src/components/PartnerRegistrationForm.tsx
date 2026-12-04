@@ -411,7 +411,7 @@ const PartnerRegistrationFormInner: React.FC<PartnerRegistrationFormInnerProps> 
 
     const numAmount = parseAmountInput(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
-      setErrorMsg('Por favor ingresá un monto mensual mayor a 0 (mínimo vigente $ 7.000).');
+      setErrorMsg('Por favor ingresá un monto mensual mayor a 0 (mínimo vigente $ 5.000).');
       return;
     }
 
@@ -799,7 +799,7 @@ const PartnerRegistrationFormInner: React.FC<PartnerRegistrationFormInnerProps> 
 
             <div className="flex flex-col min-w-0">
               <label className="text-[10px] sm:text-[11px] font-black text-neutral-600 uppercase tracking-wide mb-1 min-h-[16px] flex items-center whitespace-nowrap">
-                MONTO ($) * <span className="text-[9px] text-neutral-400 ml-1 font-bold">(mín. 7.000)</span>
+                MONTO ($) * <span className="text-[9px] text-neutral-400 ml-1 font-bold">(mín. 5.000)</span>
               </label>
               <input
                 type="number"
@@ -859,7 +859,7 @@ const PartnerRegistrationFormInner: React.FC<PartnerRegistrationFormInnerProps> 
                   Aporte mensual: <strong className="text-neutral-900">{formatPesos(parsedAmountPreview)}</strong>
                 </span>
                 {parsedAmountPreview < MIN_CONTRIBUTION_AMOUNT ? (
-                  <span className="font-black">Mínimo $ 7.000</span>
+                  <span className="font-black">Mínimo $ 5.000</span>
                 ) : isHighAmountWarning ? (
                   <span className="font-black">⚠️ Verificá ceros</span>
                 ) : null}
